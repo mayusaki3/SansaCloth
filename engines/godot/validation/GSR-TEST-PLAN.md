@@ -1,6 +1,8 @@
 # Godot Solver Reference Validation — test-first plan
 
-Status: PARTIALLY VERIFIED (GSR-007K / GSR-007L numerical parity PASS). Target: Godot 4.7.2, Compatibility renderer.
+Status: PARTIALLY VERIFIED (GSR-001, GSR-007K / GSR-007L,
+GSR-008B / GSR-008C PASS within their documented scopes).
+Target: Godot 4.7.2, Compatibility renderer.
 
 ## Boundary
 
@@ -35,12 +37,17 @@ An O3DE OSR-008 evidence report records 30 PASS comparisons for analytic fixture
 - Initially target GSR-002 and GSR-003. Extend to curved surfaces and gravity only after these pass.
 - Keep reference fixtures in the repository; generated output should be excluded from source control.
 
-## Execution workflow (headless CLI verified; editor workflow unverified)
+## Execution workflow
 
-1. Editor Tools menu: Setup Validation Scene / Run Solver Tests / Open Validation Scene (UNVERIFIED).
-2. CLI: Godot headless execution of GSR-007K / GSR-007L parity scripts (VERIFIED; console results, exit code 0).
-3. Interactive scene remains usable after a test run (UNVERIFIED).
-
+1. EditorPlugin scene setup and open: VERIFIED (GSR-001).
+2. Headless CLI fixture numerical parity: VERIFIED (GSR-007K / GSR-007L).
+3. Interactive pause / step / reset: VERIFIED (GSR-008B).
+4. Fixture-driven solver and validation mesh: VERIFIED (GSR-008C).
+5. Separated / overlay comparison: VERIFIED (GSR-008C).
+6. Generated scene initialization and non-overwrite:
+   VERIFIED (GSR-008C-07-09).
+7. Production garment mesh integration: UNVERIFIED.
+8. Cross-platform compatibility: UNVERIFIED.
 ## Open questions to resolve from source
 
 - Exact Rust fixture JSON input/output schema and stable-ID semantics.
@@ -121,3 +128,67 @@ and non-overwrite behavior only.
 
 Interactive solver operation, real mesh integration
 and cross-platform behavior remain unverified.
+
+## GSR-008B / GSR-008C verification result
+
+Status: PASS within the fixture-driven validation scope.
+
+### GSR-008B — Simulation controller
+
+- Pause: PASS
+- Step: PASS
+- Reset: PASS
+- Controller automated test: PASS
+
+Test:
+addons/sansacloth_validation/tests/gsr_008b_controller_test.gd
+
+### GSR-008C — Solver and mesh runtime
+
+- Mesh update adapter: PASS
+- Solver adapter: PASS
+- Simulation runtime: PASS
+- Runtime-to-mesh integration: PASS
+- Editor visual comparison: PASS
+- Display mode switching: PASS
+
+Automated regression: 6 / 6 PASS.
+
+Tests:
+- addons/sansacloth_validation/tests/gsr_008c_mesh_update_test.gd
+- addons/sansacloth_validation/tests/gsr_008c_solver_adapter_test.gd
+- addons/sansacloth_validation/tests/gsr_008c_runtime_test.gd
+- addons/sansacloth_validation/tests/gsr_008c_runtime_mesh_test.gd
+- addons/sansacloth_validation/tests/gsr_008c_display_mode_test.gd
+
+Solver comparison:
+- Cases: 36
+- Points: 324
+- Maximum position error: 7.50856e-9 m
+- Mismatches: 0
+
+### GSR-008C-07-09 — Generated scene regression
+
+Status: PASS (6 / 6).
+
+- 07-09-01: Scene generation PASS
+- 07-09-02: Camera position PASS
+- 07-09-03: Required nodes PASS
+- 07-09-04: Solver initialization PASS
+- 07-09-05: Initial separated display PASS
+- 07-09-06: Existing scene non-overwrite PASS
+
+Generated scene SHA256:
+25DB9D49E1A0F614A9000B151A35B4F29B517CC46CE3DE025E022145F4EDE382
+
+Evidence:
+- SANSA_GODOT|SETUP|EXISTS
+- SANSA_GODOT|GSR-008C|REFERENCE|CREATED|9
+- SANSA_GODOT|GSR-008C|MARKERS|CREATED|9
+- SANSA_GODOT|GSR-008C|DISPLAY|SEPARATED
+- SANSA_GODOT|GSR-008C|SCENE|READY
+
+Scope limitations:
+- Fixture-driven solver-to-validation-mesh integration only.
+- Production garment mesh integration remains unverified.
+- Cross-platform compatibility remains unverified.

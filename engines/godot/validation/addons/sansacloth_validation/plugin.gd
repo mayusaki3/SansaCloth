@@ -23,7 +23,7 @@ func _setup_scene() -> void:
     root.set_script(SCENE_SCRIPT)
     var camera := Camera3D.new()
     camera.name = "Camera3D"
-    camera.position = Vector3(0.0, 1.6, 3.5)
+    camera.position = Vector3(0.6, 1.2, 2.8)
     camera.rotation_degrees = Vector3(-15.0, 0.0, 0.0)
     camera.current = true
     root.add_child(camera)

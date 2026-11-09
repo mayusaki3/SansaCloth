@@ -1,6 +1,14 @@
 # SansaCloth Godot Validation (bootstrap)
 
-This validation scaffold includes **verified GSR-007K / GSR-007L analytic fixture numerical parity**. EditorPlugin loading and validation scene generation are verified by GSR-001. Interactive solver operation and real mesh integration remain unverified.
+This validation scaffold includes verified GSR-007K / GSR-007L
+analytic fixture numerical parity, GSR-001 EditorPlugin scene
+generation, and GSR-008B / GSR-008C interactive validation.
+
+The validation runtime supports pause, step, reset, fixture-driven
+solver execution, and visual mesh comparison.
+
+Production SansaCloth solver integration with arbitrary garment
+meshes remains unverified.
 
 ## Setup
 
@@ -9,25 +17,47 @@ This validation scaffold includes **verified GSR-007K / GSR-007L analytic fixtur
 3. In **Project > Project Settings > Plugins**, enable **SansaCloth Validation**.
 4. In **Project > Tools**, select **SansaCloth: Setup Validation Scene**.
 5. Open `res://validation/sansacloth_validation.tscn` and use **Run Current Scene (F6)**.
-6. Use Up/Down to move the cloth placeholder, Enter to reset it.
+6. Use the following controls in the running validation scene:
+   - Up / Down: Move the cloth placeholder.
+   - Enter: Reset the cloth placeholder position.
+   - Space: Toggle simulation running / paused.
+   - N: Execute one simulation step.
+   - R: Reset the simulation.
+   - V: Toggle separated / overlay comparison display.
 
 The setup is non-destructive: it does not overwrite an existing scene. Generated scenes stay available after running. The scene uses Godot's native Y-up coordinates and metres.
 
 ## Validation status
 
-- EditorPlugin load: **UNVERIFIED** (requires Godot Editor execution).
-- Scene generation: **PASS (GSR-001)**.
-- Interactive scene: **UNVERIFIED**.
-- SansaCloth solver execution: **analytic fixture computation verified for GSR-007K / GSR-007L; production engine integration not verified**.
-- Reference fixture parity: **PASS for GSR-007K and GSR-007L analytic fixtures (Godot 4.7.2, Windows headless)**.
-- Real mesh integration: **NOT IMPLEMENTED**.
+- EditorPlugin load: **PASS (GSR-001)**.
+- Scene generation and persistence: **PASS (GSR-001 / GSR-008C-07-09)**.
+- Existing scene non-overwrite: **PASS (GSR-001 / GSR-008C-07-09)**.
+- Simulation controller: **PASS (GSR-008B)**.
+- Fixture-driven solver adapter: **PASS (GSR-008C)**.
+- Simulation runtime integration: **PASS (GSR-008C)**.
+- Validation mesh update: **PASS (GSR-008C)**.
+- Initial shape / solver shape comparison: **PASS (GSR-008C)**.
+- Separated / overlay display switching: **PASS (GSR-008C)**.
+- Reference fixture numerical parity: **PASS (GSR-007K / GSR-007L)**.
+- Production garment mesh integration: **UNVERIFIED**.
+- Cross-platform compatibility: **UNVERIFIED**.
 
-Do not treat the placeholder geometry, input movement, or a successful scene launch as evidence that the SansaCloth solver passes.
-
+The GSR-008C validation mesh is generated and updated from
+fixture-driven solver output. This does not establish integration
+with arbitrary production garment meshes.
 ## Next implementation gate
 
-GSR-007K / GSR-007L analytic fixture numerical parity is verified. Next, validate Godot EditorPlugin loading, scene generation and interactive operation, then proceed to real mesh integration. Keep generated runtime output separate from tracked reference fixtures.
+GSR-008B / GSR-008C establish interactive operation and
+fixture-driven solver-to-mesh integration in the Godot
+validation environment.
 
+The next implementation gate is production garment mesh
+integration, including topology handling, vertex mapping,
+runtime updates, and validation against the Rust reference
+where applicable.
+
+Keep generated runtime output separate from tracked
+reference fixtures.
 ## GSR-007L execution
 
 Verified on 2026-10-24 using Godot 4.7.2 stable.
@@ -78,3 +108,52 @@ The scene SHA256 remained unchanged.
 This verification does not establish real mesh
 integration, interactive solver operation or
 cross-platform compatibility.
+
+## GSR-008B / GSR-008C verification result
+
+Environment:
+- Godot: 4.7.2 stable
+- Platform: Windows 11
+- Renderer: Compatibility / OpenGL 3.3
+- GPU: NVIDIA GeForce RTX 4050 Laptop GPU
+
+Verified capabilities:
+- Simulation pause, step, and reset
+- Fixture-driven solver adapter
+- Solver runtime integration
+- Runtime mesh vertex updates
+- Initial shape and solver shape visualization
+- Separated / overlay comparison switching
+- Editor-generated validation scene initialization
+
+Solver adapter comparison:
+- Cases: 36
+- Points: 324
+- Maximum position error: 7.50856e-9 m
+- Mismatches: 0
+
+Final automated regression:
+- Controller: PASS
+- Mesh update: PASS
+- Solver adapter: PASS
+- Simulation runtime: PASS
+- Runtime-to-mesh integration: PASS
+- Display mode: PASS
+- Total: 6 / 6 PASS
+
+GSR-008C-07-09 generated-scene regression:
+- Scene generation: PASS
+- Camera position: PASS
+- Required nodes: PASS
+- Solver initialization: PASS
+- Initial separated display: PASS
+- Existing scene non-overwrite: PASS
+- Total: 6 / 6 PASS
+
+Generated scene SHA256:
+25DB9D49E1A0F614A9000B151A35B4F29B517CC46CE3DE025E022145F4EDE382
+
+Scope:
+Fixture-driven validation runtime and generated validation mesh.
+Production garment mesh integration and cross-platform
+compatibility remain unverified.
