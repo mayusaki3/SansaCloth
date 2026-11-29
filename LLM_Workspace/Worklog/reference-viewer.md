@@ -1,0 +1,42 @@
+# SansaCloth Worklog
+
+現在工程: RV-01-20（要件文書化未完了）
+基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
+本記録は作業状態の正本であり、正式な要件仕様書ではない。
+
+## 完了・中断
+- GSR-007L: 36ケース324点 PASS。
+- GSR-008: Godot独立Solver検証完了。回帰6/6、36ケース324点、最大位置誤差7.50856e-9 m、不一致0。コミット8cba4a3。
+- GSR-009A共通設計はControl Point配置方針確定後に中断。Reference Viewerを優先する利用者決定。
+- 共通設計確定事項: Body Query Surfaceは描画メッシュ、専用メッシュ、SDF、解析面等を許容し共通問い合わせ意味論を維持。描画・論理・Solver topologyを分離。Cloth mappingはauthoring/runtime生成・保存再利用、必要時のみ再生成。論理接続は自動判定を基本、明示定義・修正優先、曖昧な接続は確定分のみ使用。近接のみで結合しない。Topology変更通知主体、自動検知任意、毎フレーム全比較なし。移行可能な状態を保持し不可能部分のみ初期化、部分移行が安全でない場合全初期化。CP配置は描画頂点、独立均等、形状・拘束適応を許容、全方式の実装強制なし。既存GSR-008アダプタは維持。Godot固定Topologyから任意Topologyへ段階化、MeshInstance3DとGLB/glTF対応、ArrayMesh再構築先行・バッファ更新後続。Referenceは本番依存必須ではない。
+- GSR-009A再開時はSurface Mapping以降の共通設計を継続。
+
+## Reference Viewer確定要件
+- RV-01-01 C: LiveはRust Solver直接実行、Snapshotは保存結果閲覧。共通表示・段階切替・将来のエンジン比較。物理時間発展ではない。
+- RV-01-02 C: 入力変更後debounce自動再計算、Run即時実行、中間要求抑制、古い結果による上書き禁止。Reset初期状態から再計算。Snapshot再計算なし。
+- RV-01-03 C: Independent既定、毎回初期状態。Continuousは前回状態を引き継ぐ準静的反復。状態引継ぎ条件は設計時に現行仕様確認。
+- RV-01-04 C: Run/Pause/Step/Run N Steps/Reset/Interval。描画FPSと計算分離、同一入力・ステップでFPS非依存。Intervalは観察速度で物理時間刻みではない。
+- RV-01-05 D: 既定は有界履歴、全履歴は逐次ファイル保存可能、無制限メモリ禁止。Step、入力、前状態、中間段階、最終結果、異常を記録。履歴閲覧はSolver状態を変更しない。比較・Snapshot出力。
+- RV-01-06 C: 過去状態から明示的に分岐再開、元履歴保持、分岐元・入力変更記録、分岐比較。必要状態がある場合のみ再開。Viewer責務。容量制限は後続設計。
+- RV-01-07 C: 手動変更と再現可能なシナリオを共通入力変更機構で扱う。Step基準、FPS非依存、保存再利用、手動変更記録。Body位置姿勢形状、Cloth初期位置形状CP、Anchor位置状態、重力、対応Solverパラメータ。未対応はReference拡張に合わせる。エンジンアニメーションではない。
+- RV-01-08 C: 異常種別ごと継続/自動停止設定、NaN/Infは必ず停止。Solver結果を変更しない。数値異常、Body貫通、異常伸縮、面反転、自己交差、Anchor異常、過大Step変位、接続異常を対象候補とし現行Stripで可能なものから対応。強調表示、Step/段階/CP記録、閾値設定、致命的異常以外個別無効化可。未対応をPASS扱いしない。検出アルゴリズム・閾値未確定。
+- RV-01-09 C: 検出対象段階を項目別設定。段階ごと意味を区別（衝突処理前の貫通と最終貫通）。当初はSolver完了後に中間debug結果検査、必要時次Step停止、異常段階表示。内部割込みは当初不要。
+- RV-01-10 C: 3Dと2D断面の切替・同時表示、同一データ・選択連動。カメラ・縮尺はSolver非依存、断面位置方向調整。実データと補間形状区別、破綻を隠す平滑化禁止。Body Surface/Cloth Strip先行、全衣服はSolver拡張後。ワイヤー、CP、Anchor/Contact、法線、重力、初期重ね、段階比較、異常、距離位置表示。
+- RV-01-11 修正案承認: 比較対象の交互切替を主、重ね表示を副、通常単一表示。比較対象による画面分割なし。3D/2D同期切替、カメラ・ズーム・断面・対応CP選択・表示設定保持。姿勢差があればBodyも切替。キーとUI、対象ラベル、再計算なし、数値差分、重ね区別。初期/最終、段階、Step、分岐、Live/Snapshot、将来エンジン比較。対応しないCPの数値比較強制なし。
+- RV-01-12 C: 既存Fixtureと外部ファイル、既存Fixture再利用、UI変更・別保存、元データ上書きなし。不正/未対応明示、自動テストと共有。解析BodyとStrip先行、任意3D入力後続。形式は設計時確認。
+- RV-01-13 C: Snapshot、報告、再現テストデータ、スクリーンショット、履歴、数値出力を個別選択。初期入力、変更履歴、異常前状態、異常結果、検出設定、Solver版を記録。Viewerなしで再現可能、異常結果を正解扱いしない。既存交換形式再利用。JSON/Markdown/PNG/CSVは候補のみ。
+- RV-01-14 C: 定義済みケースとパラメータ範囲・刻み組合せ一括実行。事前件数、既定描画省略、進捗・異常数、Pause/Cancel、異常一覧閲覧・再現出力。Independent/Continuous対応、UI非依存、将来CLI/CI。単体テスト代替ではない。並列・資源制限は設計時。
+- RV-01-15 C: CP数値、集計、履歴グラフ。座標、初期/前回変位、符号付き距離、隣接距離、伸縮比、法線、異常数、処理時間。横軸Step（物理時間でない）、選択連動、比較差分。非表示時表示専用集計・描画停止、必要な異常検出・履歴継続。丸めは表示のみ、処理時間は再現性判定外。
+- RV-01-16 C: Workspace保存復元（条件、モード、Interval、シナリオ、異常設定、現在Step/状態、履歴/分岐、比較、カメラ/縮尺/断面/表示/選択）。Fixture/Scenario/Snapshot/History/Workspace参照/Application Settingsを分離。複数Workspace、自動再開なし、Solverなし閲覧可、大容量履歴重複回避、参照欠落・版不一致明示、再開不可でも閲覧可。名称形式未確定。
+- RV-01-17 C: クロスプラットフォーム設計、Windows初期保証、Linux/macOS将来候補、Android/iOS/Web当初対象外。Rust直接利用、ゲームエンジン不要、UI/描画/検証分離、OS非依存ファイル、OS依存最小、GPU描画によるSolver変更なし、将来headless。ライブラリ未選定。
+- RV-01-18 C: Solver接続、検証データ、実行、履歴、異常、表示変換、描画、数値、UI、Workspaceの論理責務分離。別crate強制なし、必要時拡張、先行プラグイン・動的ロードなし。Solverロジック重複なし、段階/検出器/Body/Cloth拡張、未対応明示、将来エンジン比較。具体構造は後続設計。
+- RV-01-19 B: Phase 1 既存Fixture・Solver接続・3D/2D断面・段階切替。Phase 2 入力変更・Independent/Continuous・実行制御。Phase 3 履歴・異常・数値・比較。Phase 4 分岐・シナリオ・Snapshot・再現出力。Phase 5 一括実行・Workspace・外部検証データ。各Phaseで設計、テスト仕様、テスト実装、機能実装、検証。各段階で利用可能、先行実装最小、Solver問題調査修正優先、要件削除なし。Phase 1で形状妥当性確認可能にする。
+
+## 現行Reference制約
+reference/crates/sansacloth-reference/src/lib.rs の solve_with_debug は初期、support、bridge、gravity、conformity、collision、最終結果を提供。現行入力は順序付き単一Strip。任意2D mesh topologyや物理時間積分はない。表示用補間を実際のSolver結果と混同しない。Reference呼出し自体はstateless。座標X右/Y上/Z前、m。既存仕様 reference-surface-solver.md、validation-fixtures.md、runtime-simulation-lod.md を最新取得して設計する。
+
+## 次工程
+RV-01-20: docs/ja-JP/draft/specification/reference-viewer-requirements.md を新規作成・登録。19要件再確認不要。正式specと作業計画を分離。RV-02はPhase 1設計、RV-03テスト仕様、RV-04テスト実装、RV-05以降機能実装・検証。Rust+egui+three-d等は候補で未決定。crate名も未確定。
+
+## HLDocS停滞
+mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-preview。v0.6.1参照は404。共通14ファイルの取得とcanonical_title確認済みだが、本文一括出力が切り詰められ、正式成立判定未完了。spec仕様・テンプレート・生成プロンプト取得済み。共通ドキュメント生成プロンプト_new.md はmeta/prompt専用でapply/specには不適用。適用可能なプロンプトを実際のツリーから探す。存在を推測しない。必要規約を個別・範囲指定で取得し、取得確認だけで終了しない。既存同階層文書の階層リンクを参照。正式要件定義書は未作成。Worklogは今回の利用者承認による作業記録保存であり、HLDocS正式spec適合を宣言しない。
