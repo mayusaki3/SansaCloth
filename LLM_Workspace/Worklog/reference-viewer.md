@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-01-20（要件文書化未完了）
+現在工程: RV-02（Phase 1設計未着手）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -36,7 +36,14 @@
 reference/crates/sansacloth-reference/src/lib.rs の solve_with_debug は初期、support、bridge、gravity、conformity、collision、最終結果を提供。現行入力は順序付き単一Strip。任意2D mesh topologyや物理時間積分はない。表示用補間を実際のSolver結果と混同しない。Reference呼出し自体はstateless。座標X右/Y上/Z前、m。既存仕様 reference-surface-solver.md、validation-fixtures.md、runtime-simulation-lod.md を最新取得して設計する。
 
 ## 次工程
-RV-01-20: docs/ja-JP/draft/specification/reference-viewer-requirements.md を新規作成・登録。19要件再確認不要。正式specと作業計画を分離。RV-02はPhase 1設計、RV-03テスト仕様、RV-04テスト実装、RV-05以降機能実装・検証。Rust+egui+three-d等は候補で未決定。crate名も未確定。
+RV-01-20: 完了。19要件再確認不要。RV-02はPhase 1設計、RV-03テスト仕様、RV-04テスト実装、RV-05以降機能実装・検証。Rust+egui+three-d等は候補で未決定。crate名も未確定。
 
-## HLDocS停滞
+## HLDocS停滞（過去の記録）
 mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-preview。v0.6.1参照は404。共通14ファイルの取得とcanonical_title確認済みだが、本文一括出力が切り詰められ、正式成立判定未完了。spec仕様・テンプレート・生成プロンプト取得済み。共通ドキュメント生成プロンプト_new.md はmeta/prompt専用でapply/specには不適用。適用可能なプロンプトを実際のツリーから探す。存在を推測しない。必要規約を個別・範囲指定で取得し、取得確認だけで終了しない。既存同階層文書の階層リンクを参照。正式要件定義書は未作成。Worklogは今回の利用者承認による作業記録保存であり、HLDocS正式spec適合を宣言しない。
+
+## RV-01-20 完了記録（2026-11-30）
+- 利用者承認B案により今回のみ生成プロンプト成立条件を例外扱いとした。HLDocS 0.6.1-preview の spec生成プロンプトは必須範囲マーカー・Phase定義等が不足。HLDocS自体は変更していない。完全適合は未認定。
+- 関連仕様3件をdevelopから取得済み。既存同階層の階層表記を踏襲したが、目次リンクの整備および厳密なHLDocS構造検証は未完了。
+- [Reference Viewer 要件定義](../../docs/ja-JP/draft/specification/reference-viewer-requirements.md) を登録。コミット d39e15509ad81b2bd87ba03a8c1aad39dce720bb。
+- 登録後再取得し、確定19項目のIDと本文の一致を確認した。要件の再決定なし。
+- RV-02 Phase 1設計へ移行。ライブラリ・crate名・具体的な設計は未決定。GSR-009Aは中断維持。
