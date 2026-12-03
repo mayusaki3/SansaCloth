@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-02（Phase 1 GUI・描画ライブラリ選定）
+現在工程: RV-02-03（Phase 1 描画統合方式）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -52,3 +52,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認B案: reference/crates/sansacloth-reference-viewer を既存Cargo Workspace内の独立crateとして配置する。
 - 既存SolverにGUI・描画依存を追加せず、Solverロジックを複製しない。Viewer内で責務をモジュール分離し、UI・描画なしの検証実行を可能にする。必要時のみcrate分割し、先行プラグイン機構は設けない。
 - 現段階は設計のみ。次はRV-02-02 GUI・描画ライブラリ選定。
+
+## RV-02-02 確定（2026-12-04）
+- 利用者承認A案: eframe/egui、three-dによる3D描画、egui Painterによる2D断面描画。既存glamを幾何演算に使用し、将来の永続化はserde/serde_jsonを利用する方針。
+- Solver結果はf64で保持し、GPU用単精度変換は表示層のみ。断面幾何計算と描画を分離し、非表示時の表示専用処理を停止する。描画固有型を共通検証境界に持ち込まない。
+- バージョン、GLコンテキスト統合、Windowsビルド・描画動作は未検証。次はRV-02-03 描画統合方式の設計・互換性確認。
