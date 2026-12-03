@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02（Phase 1設計未着手）
+現在工程: RV-02-02（Phase 1 GUI・描画ライブラリ選定）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -47,3 +47,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - [Reference Viewer 要件定義](../../docs/ja-JP/draft/specification/reference-viewer-requirements.md) を登録。コミット d39e15509ad81b2bd87ba03a8c1aad39dce720bb。
 - 登録後再取得し、確定19項目のIDと本文の一致を確認した。要件の再決定なし。
 - RV-02 Phase 1設計へ移行。ライブラリ・crate名・具体的な設計は未決定。GSR-009Aは中断維持。
+
+## RV-02-01 確定（2026-12-04）
+- 利用者承認B案: reference/crates/sansacloth-reference-viewer を既存Cargo Workspace内の独立crateとして配置する。
+- 既存SolverにGUI・描画依存を追加せず、Solverロジックを複製しない。Viewer内で責務をモジュール分離し、UI・描画なしの検証実行を可能にする。必要時のみcrate分割し、先行プラグイン機構は設けない。
+- 現段階は設計のみ。次はRV-02-02 GUI・描画ライブラリ選定。
