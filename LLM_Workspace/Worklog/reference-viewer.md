@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-08（Phase 1 共通入力生成の責務分界）
+現在工程: RV-02-09（Phase 1 共通入力API詳細設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -83,3 +83,7 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認C案: 既存Fixture生成機構を直接再利用し、Viewer専用ケース定義を重複させない。不足する共通生成APIは既存crate側で整備する。既存JSON交換形式は変更しない。
 - 複数Stripは既存ID・順序に従って個別にSolverへ渡す。Strip間接続・面形状を勝手に生成しない。Solver固有設定の重複定義を避ける。
 - 既存回帰テストの入力生成・Solver設定を確認して共通化範囲を決定する。次はRV-02-08 共通入力生成の責務分界。
+
+## RV-02-08 確定（2026-12-11）
+- 利用者承認B案: Reference固有入力変換とSolver固有設定はsansacloth-referenceに配置し、自動テストとViewerで共用する。FixtureはSolver固有アルゴリズムに依存させない。新規共通crateは追加しない。既存交換形式を維持する。
+- 現行Cargo.tomlでreferenceはcoreとfixtureに依存、fixtureはcoreに依存することを確認。具体API・回帰テストとの共通化範囲は未確定。次はRV-02-09 共通入力API詳細設計。
