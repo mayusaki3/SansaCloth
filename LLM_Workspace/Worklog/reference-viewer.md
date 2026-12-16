@@ -92,3 +92,9 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認B案: 既存Scenario/Gravity/ConformityからFixture、Body解析形状・姿勢・メッシュ、SurfaceQuery、Solver設定、Strip入力群、Case ID・CP識別情報を生成する。Solver実行・結果集約は呼出側。solve_with_debugは変更しない。
 - 基本Fixtureは7 Strip×21 CP。Stable ID対応を保持し、Strip間補正・接続生成なし。入力不正・未対応条件は実行前に検出し既存validateを再利用する。
 - 具体設定値・関数シグネチャは未確定。次はRV-02-10 既存回帰入力の確認。
+
+## RV-02-10 調査結果（2026-12-16）
+- developのツリーとreference/examples/export_surface_response_result_matrix.rs、tests/gsr_007l_full_stage_snapshot.rs、tests/gsr_007l_integrated_snapshot.rsを確認（いずれもsansacloth-reference配下）。
+- Basic Exchange: 30ケース、7 Strip×21 CP、平面初期Cloth、ResolvedExchangeSurfaceQuery（UV重心補間、最初に該当する三角形の幾何法線）、代表長0.10m、重力scale 0.1、reach 0.02m、衝突許容0m、supported_strip全true。SR-003片端、他両端。
+- GSR-007L: 36ケース、1 Strip×9 CP、解析Query、表面法線方向0.015m初期offsetと中央点-0.025m追加変位、代表長0.10m、scale 0.1、reach 0.02m、衝突許容0.005m、supported_strip全true、片端/両端。Contact初期値全false。2つのsnapshot generatorでcase IDのConformity表記が異なる。
+- BasicとGSRのQuery・入力・設定を混同しない。Phase 1で両系統を対象にするかは未決定。実行・回帰再検証は未実施。現工程維持。
