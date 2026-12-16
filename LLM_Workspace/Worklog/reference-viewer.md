@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-10（Phase 1 既存回帰入力の確認）
+現在工程: RV-02-11（Phase 1 Body Query共通境界設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -98,3 +98,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - Basic Exchange: 30ケース、7 Strip×21 CP、平面初期Cloth、ResolvedExchangeSurfaceQuery（UV重心補間、最初に該当する三角形の幾何法線）、代表長0.10m、重力scale 0.1、reach 0.02m、衝突許容0m、supported_strip全true。SR-003片端、他両端。
 - GSR-007L: 36ケース、1 Strip×9 CP、解析Query、表面法線方向0.015m初期offsetと中央点-0.025m追加変位、代表長0.10m、scale 0.1、reach 0.02m、衝突許容0.005m、supported_strip全true、片端/両端。Contact初期値全false。2つのsnapshot generatorでcase IDのConformity表記が異なる。
 - BasicとGSRのQuery・入力・設定を混同しない。Phase 1で両系統を対象にするかは未決定。実行・回帰再検証は未実施。現工程維持。
+
+## RV-02-10 確定（2026-12-17）
+- 利用者承認C案: Phase 1でBasic Exchange 30ケースとGSR-007L 36ケースの両系統に対応する。GSRの2種snapshotは別の36ケースとして加算しない。
+- 系統別の入力生成・Query方式・Solver設定を保持し、Solver入力構造とViewer表示を共通化する。既存期待値を変更しない。
+- 次はRV-02-11 Body Query共通境界設計。GSRのCase ID表記差の扱いは未確定。回帰再実行未実施。
