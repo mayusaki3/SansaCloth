@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-12（Phase 1 Query所有方式とSolver接続設計）
+現在工程: RV-02-12（Phase 1 共通入力データ所有設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -109,3 +109,7 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - Solver用Queryと表示用Bodyを分離し、表示操作でQuery方式を変更しない。
 - 現行Solverのジェネリック型境界は暗黙Sized。trait object接続方法と所有方式は次工程で決定する。Solverアルゴリズムは変更しない。回帰未実施。
 - 次はRV-02-12 Query所有方式とSolver接続設計。
+
+## RV-02-11 方針変更（2026-12-18）
+- 最新の利用者指示A案により直前のC案を撤回。既存SurfaceQuery traitとジェネリクスを維持し、Query方式の分岐は呼出境界で行う。trait object導入およびSized境界変更は不要。
+- メッシュQuery共通化、既存計算条件維持、表示形状との分離は変更なし。次はRV-02-12 共通入力データ所有設計。実装・回帰検証未実施。
