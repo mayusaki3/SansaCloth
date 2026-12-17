@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-11（Phase 1 Body Query共通境界設計）
+現在工程: RV-02-12（Phase 1 Query所有方式とSolver接続設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -103,3 +103,9 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認C案: Phase 1でBasic Exchange 30ケースとGSR-007L 36ケースの両系統に対応する。GSRの2種snapshotは別の36ケースとして加算しない。
 - 系統別の入力生成・Query方式・Solver設定を保持し、Solver入力構造とViewer表示を共通化する。既存期待値を変更しない。
 - 次はRV-02-11 Body Query共通境界設計。GSRのCase ID表記差の扱いは未確定。回帰再実行未実施。
+
+## RV-02-11 確定（2026-12-18）
+- 利用者承認C案: SurfaceQuery trait objectによる実行時切替。既存解析QueryとメッシュQueryを共用し、メッシュQueryはexampleからreference crateへ移設する。計算方法・探索順・許容誤差を維持する。
+- Solver用Queryと表示用Bodyを分離し、表示操作でQuery方式を変更しない。
+- 現行Solverのジェネリック型境界は暗黙Sized。trait object接続方法と所有方式は次工程で決定する。Solverアルゴリズムは変更しない。回帰未実施。
+- 次はRV-02-12 Query所有方式とSolver接続設計。
