@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-15（Phase 1 共通入力APIエラー処理設計）
+現在工程: RV-02-16（Phase 1 Solver実行・結果集約設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -129,3 +129,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認C案: 検証系統と構造化条件を内部識別に使用し、既存Case ID文字列は表示・出力用とする。BasicはScenario/Gravity/Conformity、GSR-007LはBody形状/Support Layout/Gravity/Conformityで識別する。離散条件は列挙型、Solver入力生成時に数値変換する。
 - GSRのFull StageとIntegratedのCase ID表記差は出力先別に扱い、既存交換形式・回帰期待値を変更しない。実行・履歴・分岐の識別は別とする。Viewer標準表示表記は未確定。
 - 次はRV-02-15 共通入力APIエラー処理設計。実装・回帰検証未実施。
+
+## RV-02-15 確定（2026-12-19）
+- 利用者承認A案: Resultによる最初のエラーでの生成中止。既存Fixture validateを再利用し不足検証を追加する。分類・対象識別情報を保持し、自動補正・全エラー収集は行わない。生成失敗時Solver未実行。
+- 既存Solver assertを維持。入力生成エラー、実行エラー、結果異常を区別する。panic対処は実行制御設計で検討する。具体エラー型名は未確定。
+- 次はRV-02-16 Solver実行・結果集約設計。実装・回帰検証未実施。
