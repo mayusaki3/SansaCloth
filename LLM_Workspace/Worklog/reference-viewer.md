@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-14（Phase 1 検証ケース識別設計）
+現在工程: RV-02-15（Phase 1 共通入力APIエラー処理設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -124,3 +124,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認C案: Basic ExchangeとGSR-007Lの系統別生成APIおよび統一生成APIを設ける。統一APIは振り分けのみ、生成処理は系統別APIに集約し共通出力構造を返す。Viewerは統一API、自動テストは両APIを目的別に利用する。
 - 共通入力はケース識別、Body解析形状・姿勢・メッシュ、Strip入力・CP識別、既存Solver設定、Query方式識別を保持する。Query方式識別は実装を保持するenumではない。具体型名・関数シグネチャ・エラー型は未確定。
 - 次はRV-02-14 検証ケース識別設計。GSRのCase ID表記差を確認する。実装・回帰検証未実施。
+
+## RV-02-14 確定（2026-12-19）
+- 利用者承認C案: 検証系統と構造化条件を内部識別に使用し、既存Case ID文字列は表示・出力用とする。BasicはScenario/Gravity/Conformity、GSR-007LはBody形状/Support Layout/Gravity/Conformityで識別する。離散条件は列挙型、Solver入力生成時に数値変換する。
+- GSRのFull StageとIntegratedのCase ID表記差は出力先別に扱い、既存交換形式・回帰期待値を変更しない。実行・履歴・分岐の識別は別とする。Viewer標準表示表記は未確定。
+- 次はRV-02-15 共通入力APIエラー処理設計。実装・回帰検証未実施。
