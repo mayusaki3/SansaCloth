@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-16（Phase 1 Solver実行・結果集約設計）
+現在工程: RV-02-17（Phase 1 Solver実行スレッド設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -134,3 +134,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認A案: Resultによる最初のエラーでの生成中止。既存Fixture validateを再利用し不足検証を追加する。分類・対象識別情報を保持し、自動補正・全エラー収集は行わない。生成失敗時Solver未実行。
 - 既存Solver assertを維持。入力生成エラー、実行エラー、結果異常を区別する。panic対処は実行制御設計で検討する。具体エラー型名は未確定。
 - 次はRV-02-16 Solver実行・結果集約設計。実装・回帰検証未実施。
+
+## RV-02-16 確定（2026-12-19）
+- 利用者承認A案: Strip ID順の逐次実行。ケース実行時にBody Queryを生成し各Stripで共用する。既存solve_with_debugを利用し、Strip単位のDebug結果と入力へのArc参照、Strip ID・CP識別対応を保持する。最終結果の重複保持なし。
+- Strip間接続生成・補正・CP再配置・平滑化・異常値自動補正なし。Solver API・アルゴリズム変更なし。並列化は必要性確認後に検討する。
+- 次はRV-02-17 Solver実行スレッド設計。中断・panic・部分結果の扱いは未確定。実装・性能測定・回帰検証未実施。
