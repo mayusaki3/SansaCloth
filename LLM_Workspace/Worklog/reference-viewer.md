@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-17（Phase 1 Solver実行スレッド設計）
+現在工程: RV-02-18（Phase 1 実行要求管理設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -139,3 +139,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認A案: Strip ID順の逐次実行。ケース実行時にBody Queryを生成し各Stripで共用する。既存solve_with_debugを利用し、Strip単位のDebug結果と入力へのArc参照、Strip ID・CP識別対応を保持する。最終結果の重複保持なし。
 - Strip間接続生成・補正・CP再配置・平滑化・異常値自動補正なし。Solver API・アルゴリズム変更なし。並列化は必要性確認後に検討する。
 - 次はRV-02-17 Solver実行スレッド設計。中断・panic・部分結果の扱いは未確定。実装・性能測定・回帰検証未実施。
+
+## RV-02-17 確定（2026-12-21）
+- 利用者承認B案: 起動時に単一専用Workerを生成し、共通入力生成・検証、Query生成、Strip逐次Solver実行、結果集約を担当させる。GUI側は操作・要求管理・結果受信・表示派生データ生成・GPU描画を担当する。
+- std::thread、std::sync::mpsc、Arc、JoinHandleを使用する方針。外部非同期ライブラリ・スレッドプールは導入しない。結果通知時にegui再描画を要求し、結果待ち専用の常時描画は不要とする。
+- 次はRV-02-18 実行要求管理設計。待機要求置換、中断、panic、部分結果、終了処理は未確定。実装・コンパイル・性能測定・回帰検証未実施。
