@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-32（Phase 1 共通入力・結果データ構造設計）
+現在工程: RV-02-33（Phase 1 共通入力・実行API設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -215,3 +215,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認B案: 責務別構成。reference/crates/sansacloth-reference-viewer に main.rs, lib.rs, app.rs, state.rs, execution.rs, display.rs, section.rs, picking.rs, camera.rs, render/{mod,view3d,view2d}.rs, ui/{mod,controls,inspector}.rs, tests/ を基本配置する。規模に応じ分割調整可。将来機能の空モジュールは作らない。
 - sansacloth-reference/src/validation/{mod,basic,gsr_007l}.rs に共通入力生成APIを配置。既存SolverへのGUI依存・逆依存は禁止。単体テストは対象モジュール内、結合テストはtests/。
 - 次はRV-02-32 共通入力・結果データ構造設計。ファイル作成・Cargo変更・実装未実施。
+
+## RV-02-32 確定（2026-12-25）
+- 利用者承認B案: 既存ReferenceSurfaceSolverInput、ReferenceSolverSettings、ReferenceSurfaceSolverDebugを直接保持する。CaseDescriptor、BodyInput、ControlPointIdentity、StripInput、ValidationCaseInput、StripResult、ValidationCaseResultを基本構造案とする。結果は入力ArcとStrip別Debug結果を保持し、Stage座標の重複保持なし。SupportはInitial座標とsupportを参照する。
+- CP識別と配列対応を維持し、f64保持、描画境界でf32変換。Request ID・GUI・GPU情報は検証データ本体から分離。既存Solver公開API・アルゴリズム変更なし。
+- 次はRV-02-33 共通入力・実行API設計。具体型定義・実装・テスト未実施。
