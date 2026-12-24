@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-34（Phase 1 実行制御・コールバック契約設計）
+現在工程: RV-02-35（Phase 1 Worker・GUI間通信設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -225,3 +225,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認C案＋任意コールバック: 共通ケース実行APIが入力生成・検証、Body Query準備、Strip逐次実行、結果集約を担当する。細粒度実行APIは内部に保持。Viewer・回帰テスト・将来CLIで実行経路を共通化する。RV-02-09/13/16の呼び出し側実行・集約方針は本決定で更新する。
 - 任意コールバックは入力生成前後、Query準備後、Strip実行前後、ケース完了で通知し、進捗・デバッグ・協調中断に利用する。Continue/Cancel、読み取り専用参照、入力・順序・結果変更禁止。通常実行は省略可。異常・中断は戻り値で識別。実行中Strip強制停止なし。既存Solver API・アルゴリズム変更なし。
 - 次はRV-02-34 実行制御・コールバック契約設計。具体型・終端通知の扱い・実装・回帰検証未確定または未実施。
+
+## RV-02-34 確定（2026-12-25）
+- 利用者承認A案: 任意の単一同期コールバック。ExecutionEvent（仮称）でCaseStarted、InputGenerated、QueryPrepared、StripStarted、StripCompleted、CaseCompletedを通知。読み取り専用情報、Continue/Cancel、CaseCompleted後のCancel無効。Completed/Cancelled/Failedを戻り値で識別し、中断部分結果を正常結果として返さない。
+- Workerは要求単位AtomicBoolをコールバックで確認し、GUI側結果採用判定を維持。共通APIはGUI・スレッド管理・AtomicBoolに依存しない。長時間コールバックは実行を遅延させる。
+- 次はRV-02-35 Worker・GUI間通信設計。具体Rust型・実装・テスト未実施。
