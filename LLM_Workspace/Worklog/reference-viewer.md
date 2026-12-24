@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-31（Phase 1 モジュール・ファイル構成設計）
+現在工程: RV-02-32（Phase 1 共通入力・結果データ構造設計）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -210,3 +210,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認: 構造設計（モジュール、データ構造、API、実行制御、描画基盤、テスト構成）を優先する。表示色・透過率・線幅・CPサイズ・法線・断面近似・操作感・パネルサイズ・数値表示は暫定値で実装し描画検証後に調整する。
 - RV-02設計、RV-03テストケース設計、RV-04テスト実装、RV-05機能実装、描画操作検証の順を維持する。Solver結果変更禁止。
 - 次はRV-02-31 モジュール・ファイル構成設計。実装未実施。
+
+## RV-02-31 確定（2026-12-25）
+- 利用者承認B案: 責務別構成。reference/crates/sansacloth-reference-viewer に main.rs, lib.rs, app.rs, state.rs, execution.rs, display.rs, section.rs, picking.rs, camera.rs, render/{mod,view3d,view2d}.rs, ui/{mod,controls,inspector}.rs, tests/ を基本配置する。規模に応じ分割調整可。将来機能の空モジュールは作らない。
+- sansacloth-reference/src/validation/{mod,basic,gsr_007l}.rs に共通入力生成APIを配置。既存SolverへのGUI依存・逆依存は禁止。単体テストは対象モジュール内、結合テストはtests/。
+- 次はRV-02-32 共通入力・結果データ構造設計。ファイル作成・Cargo変更・実装未実施。
