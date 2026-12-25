@@ -235,3 +235,13 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認A案: 進捗・結果ともstd::sync::mpscによるメッセージ通信。同一通知チャネルを使用。GUI→WorkerはExecute/Shutdown、Worker→GUIはStarted/Progress/Completed/Cancelled/Failed/Stopped（仮称）。正常通信経路では実行要求ごとに終端通知を一度送信。Worker異常終了は通信切断・スレッド終了状態で検出。
 - 要求単位Arc<AtomicBool>で中断、GUI非ブロッキング受信、Request IDによる採用判定、FIFO管理、終端受信後の次要求送信、通知時egui再描画要求を維持。進捗にDebug結果全体を送信しない。進捗専用共有状態は導入しない。
 - 次はRV-02-36 描画基盤・依存ライブラリ整合性確認。具体型・実装・通信検証未実施。
+
+## RV-02-36 調査結果（2026-12-26）
+- developのreference/Cargo.toml（blob 5bc873bf5438e6c26ebd1da2779290de65df5c6e）、reference/Cargo.lock（blob 9b9fefd026cedf98129b0f0cb7bd80299e9dbeed）、sansacloth-reference/Cargo.tomlを確認。Workspaceはedition 2024、resolver 2、core/fixture/referenceの3 crate。既存依存glam 0.30（lock 0.30.10）、serde 1（1.0.229）、serde_json 1（1.0.151）を維持する。Viewer未追加。既存Solverへ描画依存を追加しない。
+- 依存候補（未確定）: eframe 0.38.1（egui/egui_glow 0.38.1、glow ^0.17.0）とthree-d 0.19.0（glow ^0.17、cgmath ^0.18）。glow 0.17系で型共有可能な依存条件。eframeはRust 1.95以上を要求。ローカルRustの版および全依存解決は未確認。eframeはdefault-features=falseでglow/default_fontsを有効にし必要な追加featureを選択する候補（wgpu不要、Windows以外のfeatureは対象OS検証時に確認）。three-dはdefault-features=false、window/egui-guiは使用しない候補（独自ウィンドウ・egui 0.34系の重複回避）。egui/glowはeframeの再export利用を優先する。cgmath型は描画境界に限定する。
+- API上の成立性: eframe CreationContext::gl / Frame::glのArcをthree-d Context::from_gl_contextへ渡す。three-d RenderTarget::from_framebuffer / into_framebufferを用いてネイティブFBOへ描画し、Frame::register_native_glow_textureでegui表示可能。登録はテクスチャ所有権をeframe側へ移す。登録済みtextureをViewer/three-dで重複解放してはならない。
+- 推奨候補: Viewerがglowでネイティブ色texture（可変サイズのストレージ）とFBO・深度attachmentを準備し、色textureを一度だけeframeへ登録。同一texture名のストレージをリサイズして再利用し、FBOはthree-dへの引渡し・返却を明確化する。Frame APIでの旧登録解放が未確認のためサイズ変更ごとの無制限登録を避ける。具体所有・再確保・終了順序とGL状態復元は後続テストで確認。CPU readbackなし、GUIスレッドでのみGL操作。
+- egui Painterの線分・円等および別スレッドからのContext::request_repaintによるeframe起床は公式APIで確認。3D Dirty Flag、非表示更新保留、2D幾何f64と表示境界変換、Worker分離方針を維持する。
+- three-dはデスクトップOpenGL 3.3をサポート。Windows実機で実際のコンテキスト版、ドライバ、GLエラー、FBO完全性、色・上下方向・深度・DPI、サイズ変更時の資源再利用、非表示/再表示、終了解放、イベント駆動更新、Cargo依存ツリーおよび既存回帰を検証する必要がある。
+- 参照: https://docs.rs/crate/eframe/0.38.1/source/Cargo.toml ; https://docs.rs/crate/three-d/0.19.0/source/Cargo.toml ; https://docs.rs/eframe/0.38.1/eframe/struct.Frame.html ; https://docs.rs/eframe/0.38.1/eframe/struct.CreationContext.html ; https://docs.rs/three-d/0.19.0/three_d/core/struct.Context.html ; https://docs.rs/three-d/0.19.0/three_d/core/render_target/struct.RenderTarget.html ; https://docs.rs/egui/latest/egui/struct.Context.html ; https://docs.rs/egui/latest/egui/struct.Painter.html
+- 判定: 静的調査上、既定描画構成を変更する必要は見つからなかった。バージョン・feature・資源管理候補の承認待ち。Cargo変更、ビルド、実機描画、回帰検証は未実施。RV-02-36を維持する。
