@@ -250,3 +250,10 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認A案: eframe/egui 0.38.1、three-d 0.19.0、glow 0.17系をPhase 1の採用基準とし、glam/serde/serde_jsonの既存Workspace依存を維持する。eframeはdefault-features=falseでglow/default_fontsを基本とし、three-dはdefault-features=falseでwindow/egui-guiを使用しない。Rust 1.95以上および実際の依存解決は後続検証で確認する。
 - 共有GLコンテキスト、GPUオフスクリーン描画、色textureの単一登録とストレージ再確保による再利用を基本設計とする。所有権・FBO・GL状態復元・DPI等の実動作は後続検証。既存SolverへGUI依存を追加しない。バージョン・featureは実検証で問題が判明した場合に再検討する。
 - 次はRV-02-37 Phase 1設計の統合・完了条件確認。RV-01-19の段階計画およびRV-02確定事項を照合し、設計文書に集約する範囲を整理する。Cargo変更・ビルド・実装・実機描画・回帰検証は未実施。
+
+## RV-02-37 統合レビュー（2026-12-26）
+- 利用者承認A案: 確定済み設計を統合し、不足事項のみ個別確認する。具体Rust型・関数シグネチャの先行固定は行わない。
+- [Phase 1設計統合レビュー](./reference-viewer-phase1-design-review.md) を作成し、developへ登録（コミット a33280322b0d54a8f502b1ef6eae6dea31a1edb2、blob cb3f143f20825a3b50a7a9252a97720af6115873）。再取得して全文一致確認。RV-02-01～36と最新要件・関連仕様・実装のStageフィールドを照合した。RV-02-11は最終A案、RV-02-33/34は共通ケース実行＋任意コールバックを適用。
+- 設計確認残項目: Phase 1の最低限表示項目（RV-01-10/15のPhase境界）、NaN/Inf必須停止要件のPhase 1への適用、GSR-007L Stable ID付与と標準Case ID表記。遮蔽の具体判定はテスト仕様と併せて検討。色・線幅・CPサイズ・断面近似・操作感等は実描画評価で調整。追加決定なし。
+- HLDocS mainは0.6.1-previewのまま。RV-01-20の例外は要件定義書のみであり、正式spec生成条件の問題が解消していないためレビュー資料はLLM_Workspace内の非正式文書とした。正式設計書への登録は別途判断が必要。
+- RV-02-37を維持する。次はPhase 1の最低限表示・異常時取扱いの機能境界確認。その後識別規則を確認し正式設計書の扱いを決定する。テスト仕様・実装には未着手。
