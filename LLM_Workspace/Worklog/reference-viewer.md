@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-36（Phase 1 描画基盤・依存ライブラリ整合性確認）
+現在工程: RV-02-37（Phase 1設計の統合・完了条件確認）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -245,3 +245,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - three-dはデスクトップOpenGL 3.3をサポート。Windows実機で実際のコンテキスト版、ドライバ、GLエラー、FBO完全性、色・上下方向・深度・DPI、サイズ変更時の資源再利用、非表示/再表示、終了解放、イベント駆動更新、Cargo依存ツリーおよび既存回帰を検証する必要がある。
 - 参照: https://docs.rs/crate/eframe/0.38.1/source/Cargo.toml ; https://docs.rs/crate/three-d/0.19.0/source/Cargo.toml ; https://docs.rs/eframe/0.38.1/eframe/struct.Frame.html ; https://docs.rs/eframe/0.38.1/eframe/struct.CreationContext.html ; https://docs.rs/three-d/0.19.0/three_d/core/struct.Context.html ; https://docs.rs/three-d/0.19.0/three_d/core/render_target/struct.RenderTarget.html ; https://docs.rs/egui/latest/egui/struct.Context.html ; https://docs.rs/egui/latest/egui/struct.Painter.html
 - 判定: 静的調査上、既定描画構成を変更する必要は見つからなかった。バージョン・feature・資源管理候補の承認待ち。Cargo変更、ビルド、実機描画、回帰検証は未実施。RV-02-36を維持する。
+
+## RV-02-36 確定
+- 利用者承認A案: eframe/egui 0.38.1、three-d 0.19.0、glow 0.17系をPhase 1の採用基準とし、glam/serde/serde_jsonの既存Workspace依存を維持する。eframeはdefault-features=falseでglow/default_fontsを基本とし、three-dはdefault-features=falseでwindow/egui-guiを使用しない。Rust 1.95以上および実際の依存解決は後続検証で確認する。
+- 共有GLコンテキスト、GPUオフスクリーン描画、色textureの単一登録とストレージ再確保による再利用を基本設計とする。所有権・FBO・GL状態復元・DPI等の実動作は後続検証。既存SolverへGUI依存を追加しない。バージョン・featureは実検証で問題が判明した場合に再検討する。
+- 次はRV-02-37 Phase 1設計の統合・完了条件確認。RV-01-19の段階計画およびRV-02確定事項を照合し、設計文書に集約する範囲を整理する。Cargo変更・ビルド・実装・実機描画・回帰検証は未実施。
