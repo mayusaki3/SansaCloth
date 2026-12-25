@@ -257,3 +257,11 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 設計確認残項目: Phase 1の最低限表示項目（RV-01-10/15のPhase境界）、NaN/Inf必須停止要件のPhase 1への適用、GSR-007L Stable ID付与と標準Case ID表記。遮蔽の具体判定はテスト仕様と併せて検討。色・線幅・CPサイズ・断面近似・操作感等は実描画評価で調整。追加決定なし。
 - HLDocS mainは0.6.1-previewのまま。RV-01-20の例外は要件定義書のみであり、正式spec生成条件の問題が解消していないためレビュー資料はLLM_Workspace内の非正式文書とした。正式設計書への登録は別途判断が必要。
 - RV-02-37を維持する。次はPhase 1の最低限表示・異常時取扱いの機能境界確認。その後識別規則を確認し正式設計書の扱いを決定する。テスト仕様・実装には未着手。
+
+## RV-02-37 表示機能範囲確定・HLDocS再確認
+- 利用者承認A案: Phase 1はBody Surface、Cloth Strip、実CP、Stage切替、3D/2D断面、ワイヤーフレーム、Anchor・支持判定、取得済み法線、入力重力方向、選択CP座標・取得済み離隔距離。初期重ね・詳細比較/差分・一般異常検出/強調は後続。NaN/Infの必須停止の取扱いは別途検討。
+- [設計統合レビュー](./reference-viewer-phase1-design-review.md) の第7/10/11/13章を更新（コミット 2b5400fbba62346a1dd6c040e7ffea63ddd340b2）。
+- 利用者指示によりHLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee / VERSION 0.6.1-previewを再確認。spec本文テンプレートには07規約4.2/Phase 1必須のBODY_TEMPLATE_BEGIN/ENDが両方欠落。共通テンプレートにはCOMMON_TEMPLATE_BEGIN/ENDが存在。前回の「spec生成プロンプトのマーカー不足」という表現を訂正し、マーカーはテンプレート側の要件とする。
+- 共通ドキュメント生成プロンプト.mdはsupported_modesとPhase 0～7の名称を含むが、04規約8.3のapply/spec required inputs値（本文テンプレートと個別プロンプト必須）を再掲していない。11規約2.4で再掲欠落は生成停止。_new.mdは表を持つが明示的にmeta/promptに限定、_.mdはmeta/recreateに限定。共通テンプレートディレクトリの他ファイルはテンプレートであり、適合するapply/spec経路は確認できなかった。spec個別生成プロンプトにも07規約1が求めるPhase 0～7の実行規則がない。
+- 追加問題: 01前提条件4.5がdocument_type別仕様に要求する7項目のうち、spec仕様では本文テンプレート範囲解釈および固有成立条件/不成立時扱いの明示が欠けており、正式仕様成立に関わる。今回の調査は主要ブロッカーの静的確認であり、HLDocS全面適合監査ではない。HLDocSリポジトリ未変更。正式設計書登録・RV-03移行は保留。
+- RV-02-37維持。次はHLDocS対応方針確認、またはNaN/InfとGSR識別規則検討に復帰。
