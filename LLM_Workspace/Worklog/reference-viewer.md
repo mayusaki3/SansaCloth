@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-02-35（Phase 1 Worker・GUI間通信設計）
+現在工程: RV-02-36（Phase 1 描画基盤・依存ライブラリ整合性確認）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -230,3 +230,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認A案: 任意の単一同期コールバック。ExecutionEvent（仮称）でCaseStarted、InputGenerated、QueryPrepared、StripStarted、StripCompleted、CaseCompletedを通知。読み取り専用情報、Continue/Cancel、CaseCompleted後のCancel無効。Completed/Cancelled/Failedを戻り値で識別し、中断部分結果を正常結果として返さない。
 - Workerは要求単位AtomicBoolをコールバックで確認し、GUI側結果採用判定を維持。共通APIはGUI・スレッド管理・AtomicBoolに依存しない。長時間コールバックは実行を遅延させる。
 - 次はRV-02-35 Worker・GUI間通信設計。具体Rust型・実装・テスト未実施。
+
+## RV-02-35 確定（2026-12-26）
+- 利用者承認A案: 進捗・結果ともstd::sync::mpscによるメッセージ通信。同一通知チャネルを使用。GUI→WorkerはExecute/Shutdown、Worker→GUIはStarted/Progress/Completed/Cancelled/Failed/Stopped（仮称）。正常通信経路では実行要求ごとに終端通知を一度送信。Worker異常終了は通信切断・スレッド終了状態で検出。
+- 要求単位Arc<AtomicBool>で中断、GUI非ブロッキング受信、Request IDによる採用判定、FIFO管理、終端受信後の次要求送信、通知時egui再描画要求を維持。進捗にDebug結果全体を送信しない。進捗専用共有状態は導入しない。
+- 次はRV-02-36 描画基盤・依存ライブラリ整合性確認。具体型・実装・通信検証未実施。
