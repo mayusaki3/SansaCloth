@@ -265,3 +265,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 共通ドキュメント生成プロンプト.mdはsupported_modesとPhase 0～7の名称を含むが、04規約8.3のapply/spec required inputs値（本文テンプレートと個別プロンプト必須）を再掲していない。11規約2.4で再掲欠落は生成停止。_new.mdは表を持つが明示的にmeta/promptに限定、_.mdはmeta/recreateに限定。共通テンプレートディレクトリの他ファイルはテンプレートであり、適合するapply/spec経路は確認できなかった。spec個別生成プロンプトにも07規約1が求めるPhase 0～7の実行規則がない。
 - 追加問題: 01前提条件4.5がdocument_type別仕様に要求する7項目のうち、spec仕様では本文テンプレート範囲解釈および固有成立条件/不成立時扱いの明示が欠けており、正式仕様成立に関わる。今回の調査は主要ブロッカーの静的確認であり、HLDocS全面適合監査ではない。HLDocSリポジトリ未変更。正式設計書登録・RV-03移行は保留。
 - RV-02-37維持。次はHLDocS対応方針確認、またはNaN/InfとGSR識別規則検討に復帰。
+
+## RV-02-37 開発継続方針確定
+- 利用者承認A案: HLDocS 0.6.1-previewの問題はHLDocS側で確認中。SansaCloth側は是正完了を待たずRV-02～RV-06を継続する。設計書・テスト仕様書は暫定Markdownとしてdevelopで管理し、HLDocS正式文書化を保留。修正版利用可能後に確定済み内容を維持して文書構造を適合させる。要件→設計→テスト仕様→テスト実装→機能実装→検証の順序は変更しない。
+- [設計統合レビュー](./reference-viewer-phase1-design-review.md) 第12/13章へ反映（コミット 24df7a1eb17d75e2a0a0dd828fd8f698a017d6ad）。正式文書化は開発工程の完了条件から分離する。HLDocSリポジトリ未変更。
+- RV-02-37の設計確認を再開。RV-01-08のNaN/Inf必須停止とRV-01-09のSolver完了後の中間debug検査を再確認。現行reference/src/lib.rsのsolve_with_debugは単一Stripの全Stageを一括返却し途中にassertが存在するため、Strip完了後の全取得Stage検査とpanic時の既存Failed通知を分ける案を検討する。停止境界・異常結果の保持・回復は利用者承認前で未確定。次はGSR識別規則。実装未実施。
