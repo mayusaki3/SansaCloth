@@ -276,3 +276,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - [設計統合レビュー](./reference-viewer-phase1-design-review.md) 更新（コミット a02296c75de6fa570bc6e86afe4ecaff793fea3d）。
 - GSR識別調査: developのreference/crates/sansacloth-reference/tests/gsr_007l_full_stage_snapshot.rs（blob 6986f0bd23beaff3ff426fa42939621bfa816053）とgsr_007l_integrated_snapshot.rs（blob d56a2c6ddfee2b139053e1c8c316f1408c4b490a）では双方とも9 CPのstable_idは配列index 0～8。Case IDの末尾はFull StageがC0/C05/C1、IntegratedがC0/C5/C10。同一の構造化条件で区別し出力互換維持する既定方針を再確認。Viewer標準表記およびStrip識別付与は次の確認事項、未確定。
 - RV-02-37維持。テスト仕様・実装は未着手。
+
+## RV-02-37 GSR-007L識別規則確定（2026-12-27）
+- 利用者承認A案: Viewer標準Case IDはFull Stage形式（C0/C05/C1）。Integrated出力は既存のC0/C5/C10を維持する。共通入力上の単一Strip IDは0、9 CPのStable IDは既存値0～8、Strip Orderは入力配列順0～8とする。内部構造化ケース識別、CP選択キー、既存Solver・検証コード・出力形式・期待値を変更しない。
+- [設計統合レビュー](./reference-viewer-phase1-design-review.md) 第3/11/13章を更新（コミット 11aff54c6c947ddbd8b59e86edebf45b46386796）。
+- Phase 1の機能境界に関する未確定項目（表示範囲、NaN/Inf、GSR識別）は解消。遮蔽の具体判定はテスト仕様と併せて検討し、描画調整・依存解決・実機確認は後続工程へ残す。RV-02-37の完了判定およびRV-03移行の承認待ち。HLDocS正式文書化は既定方針により保留。テスト仕様・実装は未着手。
