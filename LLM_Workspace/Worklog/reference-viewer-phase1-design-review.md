@@ -91,6 +91,12 @@ CaseStarted → InputGenerated → QueryPrepared
 
 読み取り専用参照、Continue/Cancel。CaseCompleted後のCancelは無効。Completed/Cancelled/Failedは戻り値で区別し、中断した部分結果は正常なケース結果として返さない。入力・順序・結果はコールバックから変更不可。共通APIはGUI・スレッド・AtomicBoolに依存しない。通常実行では省略可能。Solver中の強制停止は行わない。既存assertを保持し、入力生成エラー・実行エラー・結果異常を区別する。
 
+### NaN/Inf必須停止（RV-02-37 利用者承認B案）
+
+- 各Stripのsolve_with_debug完了直後に取得済み全Stageの数値結果を有限値検査する。NaNまたはInf検出時は後続Stripの実行を停止する。Solver内部のStage割込み・アルゴリズム変更は行わない。
+- 取得できた異常結果は診断用に原本のまま保持し、発生Stage・Strip ID・CP ID・対象項目を通知する。正常なケース結果として扱わず、不正座標をGPUへ渡さない。異常を補正・隠蔽しない。
+- Solver内部でpanicが発生した場合は既存のWorker異常処理に従う。返却されなかったStage情報を推測・復元した扱いにしない。一般異常検出機構はPhase 3とする。
+
 ## 6. Worker・要求管理（RV-02-17～20、35）
 
 GUIが操作・FIFO・要求送信・結果採用・派生データ・GL描画を担当し、起動時に生成する単一専用Workerが共通ケース実行APIを呼ぶ。std::thread、std::sync::mpsc、Arc、JoinHandleを利用する。
@@ -130,7 +136,7 @@ CPはCase識別＋Stable IDで単一選択し、3D/2D/Inspectorで共有する�
 ### Phase 1表示機能範囲（RV-02-37 利用者承認A案）
 
 - Body Surface、Cloth Strip、実CP、Stage切替、3D・2D断面、ワイヤーフレーム、Anchor・支持判定、取得済み法線、入力重力方向、選択CP座標・取得済み離隔距離をPhase 1で提供する。
-- 取得できない値は未取得として扱う。初期形状の重ね表示、詳細比較・数値差分、一般異常検出・強調表示は後続Phaseとする。致命的なNaN/Infの扱いは別途確定する。
+- 取得できない値は未取得として扱う。初期形状の重ね表示、詳細比較・数値差分、一般異常検出・強調表示は後続Phaseとする。致命的なNaN/Infについては第5章のStrip完了時検査を適用する。
 
 ## 8. 3D・2D表示（RV-02-05～06、26～29）
 
@@ -158,7 +164,7 @@ Dirty Flagで派生データ生成、GPU資源更新、描画を区別。Solver�
 | RV-01-02～04 | 独立ケース実行と要求制御の基盤。入力編集/debounce/Continuous/Step等はPhase 2 |
 | RV-01-05～06 | 履歴Phase 3、分岐Phase 4 |
 | RV-01-07 | 入力手動変更Phase 2、シナリオPhase 4 |
-| RV-01-08～09 | 異常検出機構はPhase 3。NaN/Inf停止要求とPhase 1描画時の扱いは要確認 |
+| RV-01-08～09 | NaN/InfはPhase 1でStrip完了直後に全取得Stage検査・停止・診断保持・不正座標GPU転送禁止。一般異常検出機構はPhase 3 |
 | RV-01-10 | 3D/2D・Stage・断面・選択、Body/Strip、ワイヤーフレーム、Anchor/支持判定、取得済み法線、重力方向。初期重ね・比較・一般異常検出は後続 |
 | RV-01-11 | Stage切替基盤。比較機能Phase 3以降 |
 | RV-01-12 | 既存Fixture再利用、外部入力Phase 5 |
@@ -175,7 +181,6 @@ Dirty Flagで派生データ生成、GPU資源更新、描画を区別。Solver�
 ## 11. 確定前の確認事項
 
 設計として確認が必要な事項（本書で新規確定しない）:
-- NaN/Infの必須停止要件をPhase 1でどう担保するか。原本の補正や不正なGPU座標への転送は避ける必要があるが、結果保持・エラー報告・停止境界の詳細は未決定。
 - GSR-007LのStable ID付与規則、Viewer標準Case ID表記。既存出力表記と期待値を変更しない。
 - 遮蔽と選択可否の判定原則は確定、具体実装はテストケースと併せて検討。
 
