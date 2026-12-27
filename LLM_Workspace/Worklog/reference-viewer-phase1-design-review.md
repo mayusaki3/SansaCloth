@@ -57,6 +57,12 @@ validationはFixture変換・Solver固有設定・ケース実行・結果集約
 
 内部識別は検証系統＋構造化条件。BasicはScenario/Gravity/Conformity、GSRはBody形状/Support Layout/Gravity/Conformity。既存Case ID文字列は表示・出力用に分離しGSRの既存2表記を出力先ごとに保存する。離散条件は列挙型とし入力生成時に数値へ変換。Request IDとケース識別は別。
 
+### GSR-007L識別規則（RV-02-37 利用者承認A案）
+
+- 各ケースの単一Stripに共通入力上のStrip ID 0を割り当てる。9 CPのStable IDは既存検証コードの0～8を維持し、Strip Orderも入力配列順の0～8とする。Strip ID 0は共通入力側の割当であり、既存Solverやsnapshotへの属性追加は行わない。
+- Viewer標準Case IDはFull Stage形式（Conformity 0.0/0.5/1.0に対してC0/C05/C1）とする。例: `GSR-007L-convex-both-G1-C05`。Integrated出力では既存のC0/C5/C10を維持する。内部の構造化ケース識別とCase＋Stable IDによるCP選択規則は変更しない。
+- 既存検証コード、snapshot出力形式および期待値は変更しない。
+
 SurfaceQuery traitと既存ジェネリック境界を維持し、Query方式は呼出境界で分岐する。trait objectを導入しない（RV-02-11の先行C案は撤回済み）。表示形状とSolver Queryを分離する。
 
 ## 4. データ構造・所有権（RV-02-04、12～16、24、32）
@@ -181,7 +187,6 @@ Dirty Flagで派生データ生成、GPU資源更新、描画を区別。Solver�
 ## 11. 確定前の確認事項
 
 設計として確認が必要な事項（本書で新規確定しない）:
-- GSR-007LのStable ID付与規則、Viewer標準Case ID表記。既存出力表記と期待値を変更しない。
 - 遮蔽と選択可否の判定原則は確定、具体実装はテストケースと併せて検討。
 
 実装・描画評価に委ねる調整事項:
@@ -203,6 +208,8 @@ RV-02は承認済み方針の統合と未確定の機能境界の確認、暫定
 - [Runtime Simulation LOD](../../docs/ja-JP/draft/specification/runtime-simulation-lod.md)
 - [Test Definition Model](../../docs/ja-JP/draft/specification/test-definition-model.md)
 - [現行Reference実装](../../reference/crates/sansacloth-reference/src/lib.rs)（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）
+- [GSR-007L Full Stage snapshot](../../reference/crates/sansacloth-reference/tests/gsr_007l_full_stage_snapshot.rs)（識別調査blob 6986f0bd23beaff3ff426fa42939621bfa816053）
+- [GSR-007L Integrated snapshot](../../reference/crates/sansacloth-reference/tests/gsr_007l_integrated_snapshot.rs)（識別調査blob d56a2c6ddfee2b139053e1c8c316f1408c4b490a）
 - RV-02-36調査記録の各公式API資料。
 
 HLDocS main VERSION 0.6.1-previewは継続。前回のRV-01-20の例外は要件定義書のみ。正式生成経路にはspec本文テンプレートの必須範囲マーカー欠落、共通生成プロンプトのapply用required inputs再掲欠落等があり、正式仕様書への昇格は保留する。利用者承認A案により、HLDocS側の是正を待たず、SansaCloth側の設計・テスト仕様・テスト実装・機能実装・検証を継続する。設計書・テスト仕様書は暫定Markdownとしてdevelopで管理し、修正版利用可能後に確定済みの内容を維持して文書構造を適合させる。
