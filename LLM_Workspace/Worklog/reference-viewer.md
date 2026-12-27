@@ -270,3 +270,9 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認A案: HLDocS 0.6.1-previewの問題はHLDocS側で確認中。SansaCloth側は是正完了を待たずRV-02～RV-06を継続する。設計書・テスト仕様書は暫定Markdownとしてdevelopで管理し、HLDocS正式文書化を保留。修正版利用可能後に確定済み内容を維持して文書構造を適合させる。要件→設計→テスト仕様→テスト実装→機能実装→検証の順序は変更しない。
 - [設計統合レビュー](./reference-viewer-phase1-design-review.md) 第12/13章へ反映（コミット 24df7a1eb17d75e2a0a0dd828fd8f698a017d6ad）。正式文書化は開発工程の完了条件から分離する。HLDocSリポジトリ未変更。
 - RV-02-37の設計確認を再開。RV-01-08のNaN/Inf必須停止とRV-01-09のSolver完了後の中間debug検査を再確認。現行reference/src/lib.rsのsolve_with_debugは単一Stripの全Stageを一括返却し途中にassertが存在するため、Strip完了後の全取得Stage検査とpanic時の既存Failed通知を分ける案を検討する。停止境界・異常結果の保持・回復は利用者承認前で未確定。次はGSR識別規則。実装未実施。
+
+## RV-02-37 NaN/Inf取扱い確定（2026-12-27）
+- 利用者承認B案: 各Stripのsolve_with_debug完了直後に全取得Stageの有限値検査を実施。NaN/Inf検出時は後続Stripを実行しない。異常のStage・Strip ID・CP ID・対象項目を通知し、取得済み異常結果は原本のまま診断用に保持。正常結果扱い・不正座標GPU転送・補正/隠蔽禁止。既存Solver内部・公開APIは変更しない。panicは既定Worker異常処理。未返却Stageを推測しない。一般異常検出はPhase 3。
+- [設計統合レビュー](./reference-viewer-phase1-design-review.md) 更新（コミット a02296c75de6fa570bc6e86afe4ecaff793fea3d）。
+- GSR識別調査: developのreference/crates/sansacloth-reference/tests/gsr_007l_full_stage_snapshot.rs（blob 6986f0bd23beaff3ff426fa42939621bfa816053）とgsr_007l_integrated_snapshot.rs（blob d56a2c6ddfee2b139053e1c8c316f1408c4b490a）では双方とも9 CPのstable_idは配列index 0～8。Case IDの末尾はFull StageがC0/C05/C1、IntegratedがC0/C5/C10。同一の構造化条件で区別し出力互換維持する既定方針を再確認。Viewer標準表記およびStrip識別付与は次の確認事項、未確定。
+- RV-02-37維持。テスト仕様・実装は未着手。
