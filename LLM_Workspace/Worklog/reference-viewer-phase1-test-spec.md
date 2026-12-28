@@ -2,7 +2,7 @@
 
 # Reference Viewer Phase 1 テスト仕様（暫定）
 
-2026-12-28 / RV-03-02 / 作成中
+2026-12-29 / RV-03-03 / 作成中
 
 ## 1. 基本方針（RV-03-01 承認A案）
 
@@ -26,9 +26,9 @@
 | Windows実機 | RV-P1-WT | 起動、GL、GPU資源、操作、終了 |
 | 目視 | RV-P1-VT | 代表ケースの形状、観察性、操作感 |
 
-本版は入力生成・識別の単体テストから作成する。共通実行、異常、要求管理、表示、幾何、回帰、実機、目視の詳細仕様は後続で追加する。
+入力生成・識別、共通実行・Query・異常停止の仕様を順次作成する。要求管理、表示、幾何、回帰、実機、目視の詳細仕様は後続で追加する。
 
-## 3. 入力生成・識別テスト（RV-03-02 確認案）
+## 3. 入力生成・識別テスト（RV-03-02 承認済み）
 
 対象: RV-01-01/03/12/17/18、暫定設計第3～5章。入力生成のみを行いSolverを実行しない。参照値は既存Fixture生成または現行snapshot生成コードの条件に由来し、試験対象API自身の生成結果をそのまま期待値にしない。
 
@@ -47,13 +47,62 @@
 
 数値照合は同じ既存入力値の保持と生成処理の意味を対象とし、描画精度とは区別する。元の値との比較方法、異常変種の具体的な投入境界・型、不足分岐はテスト実装前に確認する。未対応の外部ファイル機能は先行実装しない。
 
-## 4. 参照元
+## 4. 共通実行API・Query・異常停止テスト（RV-03-03 確認案）
+
+対象: RV-01-01～04/08～09/12/17～18、暫定設計第3～6章。既存Solverの動作・公開APIを変えず、共通化される入力、Query、逐次実行、結果集約および有限値検査を検証する。実際のWorker通知・GPU転送は後続テストで検証する。
+
+### 4.1 Query単体テスト
+
+Basicの現行exporterのUV重心補間、探索順、幾何法線と許容値を基準とする。既存の分母絶対値1.0e-15以下の除外、重み各成分-1.0e-12以上の採用を維持する。GSRは既存AnalyticFixtureSurfaceQueryを使用する。以下の入力変種はテスト用であり、製品Fixtureの変更ではない。
+
+| テスト番号 | 前提・操作 | 期待結果（全変種が成立してPASS） |
+|---|---|---|
+| RV-P1-UT-011 | 既知の非退化三角形で頂点・辺・内部UVをQuery | UV重心による3D面位置、頂点順の外積を正規化した幾何法線を返す。頂点法線の補間ではない |
+| RV-P1-UT-012 | 折れ目を持つ隣接三角形の共有辺/頂点をQuery。三角形の格納順を入れ替える | 両方が許容範囲に該当する場合は最初の三角形を採用。格納順による法線選択が既存実装と一致 |
+| RV-P1-UT-013 | UV重心分母が0、閾値以下、閾値超のケースと、重みが既存許容値の境界内/外の場合を検査 | 退化UV三角形の除外と採用/不採用が現行barycentricの条件と一致。除外後は後続三角形を探索 |
+| RV-P1-UT-014 | 有効な同一SurfaceReferenceで現在位置を面法線の正側・面上・負側に変更 | 面位置・法線は同一、離隔は(current_position - surface_position)・normalの符号付き値に一致。現在位置変更に追従 |
+| RV-P1-UT-015 | GSRの各解析形状で端点・中央・傾斜部のSurfaceReferenceをQuery | 既存AnalyticFixtureSurfaceQueryと面位置・法線・離隔が一致。表示用メッシュの近似値をSolver Queryに流用しない |
+| RV-P1-UT-016 | Basic Queryへ誤ったDomainまたは該当三角形のないUVを直接渡す | 既存Query境界のassert/panic動作を維持し、架空の面位置等を返さない。通常の入力検証で排除できる不正はUT-010/IT-006で検証 |
+
+### 4.2 共通ケース実行・結果集約
+
+コールバックのイベント名は設計上の仮称。実装名を固定しない。実行順序・回数は観測可能なテスト用記録機構を介して確認し、観測のために本番Solverアルゴリズムを変更しない。
+
+| テスト番号 | 前提・操作 | 期待結果（全変種が成立してPASS） |
+|---|---|---|
+| RV-P1-IT-001 | 全66ケースをコールバックなしで実行する | 入力生成・検証→Query準備→Strip ID昇順の逐次solve_with_debug→集約。Basicは各7回、GSRは各1回。全246 Stripについて結果が対応し、Completedを返す |
+| RV-P1-IT-002 | 全66ケースで常にContinueのコールバックを使用する | CaseStarted→InputGenerated→QueryPrepared→各StripStarted/StripCompleted→CaseCompleted。各ケースで順序・回数が一致し、通知なしの実行と数値結果が一致 |
+| RV-P1-IT-003 | 完了結果の入力参照、全Strip、CP対応、Debugを照合する | 対応する入力Arcを参照し、Strip ID・CP IDと全取得Stageの配列が一致。入力原本を変えない。直接solve_with_debugを呼んだ結果と一致 |
+| RV-P1-IT-004 | CaseStarted/InputGenerated/QueryPrepared/StripStarted/StripCompletedの各通知で個別にCancel（Basic複数Strip、GSR単一Strip） | Cancelを受けた境界以降の処理を開始しない。実行中Strip内では割込みせず、部分結果を正常結果扱いしない。Cancelledを返す。CaseCompletedは通知しない |
+| RV-P1-IT-005 | 正常完了時CaseCompletedのみでCancelを返す | 既に完了した結果は取消さずCompleted。完了通知は1回 |
+| RV-P1-IT-006 | 生成または入力検証の不正変種を共通実行境界から投入 | 入力生成/検証エラーとしてFailed、対象識別を保持。Solver未実行。正常結果・CaseCompletedなし |
+| RV-P1-IT-007 | Query準備または実行の失敗をテスト境界で発生させる（捕捉可能panicは後続Workerテストへ） | 入力エラー、実行エラー、結果異常を区別。異常後のStripを実行せず、正常結果としない。panicを通常の成功結果へ変換しない |
+| RV-P1-IT-008 | 異なるケースを実行してから同一ケースを再実行する | 独立実行で前回状態を引き継がず、入力・結果・CP対応が同一ケースで再現。GUIや描画なしで実行できる |
+
+### 4.3 NaN/Inf検出・停止
+
+既存Solverには内部assertがあるため、異常値が必ずSolverから返るとは仮定しない。取得済みDebugへの異常注入を用いて有限値検査自体を検証し、実行制御テストではテスト用のStrip完了結果を使用する。実Solverのassertを無効化しない。
+
+| テスト番号 | 前提・操作 | 期待結果（全変種が成立してPASS） |
+|---|---|---|
+| RV-P1-UT-017 | 全項目が有限のDebugを検査 | 正常値を異常とせず、原本を変更しない |
+| RV-P1-UT-018 | 各取得済み数値フィールドにNaN/+Inf/-Infを1箇所ずつ注入。各ベクトル成分、CP位置、初期・Bridge・Gravity・Conformity・Collision・Final、Finalのsurface_positions_m/surface_normals/separation_m/surface_referencesのu/vを変種とする | 非有限値を検出しStage・Strip ID・CP ID・対象項目を特定。Support表示は初期位置と共通であり独立した数値配列を仮定しない。未取得値を生成しない |
+| RV-P1-UT-019 | 非有限値を含むDebugを検査前後で照合（NaNはビット表現等で比較） | 診断原本の値・識別・配列を保持。補正、ゼロ置換、切捨てを行わない |
+| RV-P1-IT-009 | Basicの先頭・中間・最終Stripそれぞれの完了結果に非有限値を注入 | Strip完了直後に検出し後続Strip未実行。Failed（結果異常）。正常なケース結果とCaseCompletedを返さず、異常Debug・診断情報を保持 |
+| RV-P1-IT-010 | GSR単一Stripの完了結果に非有限値を注入 | 単一Stripでも正常完了扱いにしない。Failedと診断原本を保持し、正常描画用結果を生成しない |
+| RV-P1-IT-011 | 正常なStrip群の後に異常Stripを返す | 既に取得済みの異常結果は診断用として保持し、正常なケース結果・部分成功にすり替えない。後続の表示側テストで不正座標GPU転送禁止を確認 |
+| RV-P1-IT-012 | Solver処理内に捕捉可能なpanicを発生させる | 後続Stripを開始しない。既存Workerの異常処理に引き継ぐ。Solverから未返却のStageを取得済みと報告しない。具体的なFailed通知と復旧可否はWorkerテストで確認 |
+
+数値比較は既存Query/直接Solverとの同一条件照合を基準とする。既存保存結果との許容誤差・出力互換検証は回帰テストで具体化する。UT/ITのテスト用注入境界・観測方法は実装時に具体化し、公開APIや本番コードに不要な制御を追加しない。
+
+## 5. 参照元
 
 - [Reference Viewer 要件定義](../../docs/ja-JP/draft/specification/reference-viewer-requirements.md)（blob 3c333c4026ee473d69779cb7e2aa94b9533e6cea）
 - [Phase 1暫定設計書](./reference-viewer-phase1-design-review.md)（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）
 - [Test Definition Model](../../docs/ja-JP/draft/specification/test-definition-model.md)（blob 4bc98081d24489f9597b10d6daf51ae0932791ba）
 - [Validation Fixtures](../../docs/ja-JP/draft/specification/validation-fixtures.md)（blob f4f35be62f8cc05cc9d8427c800dcc9aa7388374）
 - [FixtureExchange](../../reference/crates/sansacloth-fixture/src/exchange.rs)（blob ae0517031c9858a891281d0087af055411545bc5）
+- [Reference Solver](../../reference/crates/sansacloth-reference/src/lib.rs)（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）
 - [Basic Exchange exporter](../../reference/crates/sansacloth-reference/examples/export_surface_response_result_matrix.rs)（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）
 - [GSR Full Stage](../../reference/crates/sansacloth-reference/tests/gsr_007l_full_stage_snapshot.rs)（blob 6986f0bd23beaff3ff426fa42939621bfa816053）
 - [GSR Integrated](../../reference/crates/sansacloth-reference/tests/gsr_007l_integrated_snapshot.rs)（blob d56a2c6ddfee2b139053e1c8c316f1408c4b490a）
