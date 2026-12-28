@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-03-03（共通実行API・Query・異常停止テスト仕様確認）
+現在工程: RV-03-04（Worker・要求管理テスト仕様確認）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -296,3 +296,9 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者承認OK: 入力生成・識別テストRV-P1-UT-001～010を確定。既定の全66ケース自動検証と代表目視方針を維持。
 - [Phase 1暫定テスト仕様](./reference-viewer-phase1-test-spec.md) 第3章を承認済みに更新し、第4章にRV-03-03確認案を追加（コミット 515408299098138817c461143b22f4593db32d61、blob 6d8475d163a03b7916d432a37bdbfef4dcb8d0c8）。現行Reference lib.rs（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）とBasic exporter（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）、承認済み設計を参照。UT-011～019、IT-001～012の21項目。Query探索・許容値の維持、逐次実行と任意コールバック、取得済みDebugのNaN/Inf検査・診断保持・後続Strip停止、入力/実行/結果異常の区別を対象とする。
 - 異常注入はテスト用結果境界で行い、既存Solver内部assertを無効化しない。実際のWorkerのpanic通知・復旧、FIFO・結果採用、GPU転送禁止は後続の対応テストで具体化する。新規仕様確定ではなくRV-03-03確認待ち。実装・テスト実行は未実施。HLDocS正式文書化は保留。次はRV-03-04 Worker・要求管理テスト仕様。
+
+## RV-03-03 確定・RV-03-04開始（2026-12-29）
+- 利用者承認OK: 共通実行API・Query・異常停止テストUT-011～019、IT-001～012を確定。
+- [Phase 1暫定テスト仕様](./reference-viewer-phase1-test-spec.md) 第4章を承認済みに更新、第5章にWorker・要求管理テスト確認案を追加（コミット 57dac645d34bb70ec80c9b89d80b3d16369ba09c、blob a9650bc640482a0522147281cdf194fb64f1a0f2）。承認済み暫定設計第5/6/9章（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、RV-02-17～20/35を参照。UT-020～031（12項目）、IT-013～027（15項目）を追加。累計UT31/IT27、58項目。
+- FIFO内完全置換、条件不成立時保持、残存順序、実行中断と結果採用の独立性、単一Worker、通信・終端通知、panic・通信断、手動再生成、終了とjoinを検証対象とする。同期点・観測手段はテスト用の方針案で実装未確定。Phase 1に汎用依存管理を追加しない。実際のGL・Windows操作は後続実機テストに引継ぐ。
+- RV-03-04確認待ち。次はRV-03-05 Stage表示・表示状態・CP選択テスト仕様。テストコード、機能実装、検証・カバレッジ計測未実施。HLDocS正式文書化は保留。
