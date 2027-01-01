@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-01-D2-R1（計測ツール互換性再検証待ち）
+現在工程: RV-04-02-A（ケース識別テスト先行作成済み、入力生成テストへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -359,3 +359,12 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者ログ `D:\WORKPLACE\M1SH\DEV\Backups\SansaCloth\RV-04-01-B\20270102-011805911\RV-04-01-D2-20270102-020536820\verification.log`。nightly-2027-01-01-x86_64-pc-windows-msvc導入PASS、rustc 1.103.0-nightly (6537fe452574a8fddf4c197a7611922aac96d8f3)、LLVM 23.1.8、cargo 1.103.0-nightly。stableがactive/defaultであることをD2-02で確認。UT 7/7 PASSだが、cargo-llvm-cov 0.8.5がobject files収集に失敗。D2-03のレポート生成FAIL、D2-04/05未実施。分岐カバレッジ未取得。D空き11,554,557,952 bytes、C空き31,474,053,120 bytes、RustupHomeはCドライブ。
 - 原因候補: 新しいCargo build-dir v2の出力場所（実測 `debug/build/sansacloth-core/b6899a7fa63635fa/out/`）と0.8.5の探索互換性。公式[PR #483](https://github.com/taiki-e/cargo-llvm-cov/pull/483)は0.8.6でv2対応、[PR #521](https://github.com/taiki-e/cargo-llvm-cov/pull/521)は0.9.1でWindowsパス照合修正。原因確定は再検証後。
 - D2-R1: [公式v0.9.4 release](https://github.com/taiki-e/cargo-llvm-cov/releases/tag/v0.9.4)のx86_64 MSVC zip（1,686,269 bytes、GitHub release asset SHA-256 `dd6d75f0819ff6249a023d01d346fd82abe945ecee5157081ac6b326de6449e2`）をBackups配下に保存・展開、検証用にだけ明示パスから実行する。既存0.8.5、stable/nightly、ソース・CIを変更しない。固定nightlyで新規隔離targetを使用しUT7件・分岐JSON取得・基準ハッシュ/追跡済みソース/stable/既存0.8.5不変を確認する。旧失敗証跡を保存。HLDocS正式文書化保留。
+
+## RV-04-01-D2-R1 PASS・RV-04-01完了（2027-01-02）
+- 利用者実測: `D:\WORKPLACE\M1SH\DEV\Backups\SansaCloth\RV-04-01-B\20270102-011805911\RV-04-01-D2-R1-20270102-021720123\verification.log`。R1-01～05 PASS。公式ZIP SHA-256一致、隔離cargo-llvm-cov 0.9.4とnightly-2027-01-01（1.103.0-nightly/LLVM 23.1.8）でcore UT 7/7 PASS、JSON生成成功。行100/104（96.15384615384616%）、関数13/14（92.85714285714286%）、分岐14/22（63.63636363636363%）。JSON SHA-256 `56F680A8569C9BC5FDEA5D2D5F015CA1B1BF246C4E5C3207F04D3B36AB5C04F0`。追跡済み差分なし、Full Stage不変、stableと既存0.8.5不変。D空き8,393,113,600 bytes（約7.82 GiB）。
+- 0.8.5→0.9.4隔離差替えで同じnightly/ソースのレポート収集問題解消。今後の行/関数/分岐合否計測は日付固定nightly＋隔離0.9.4の組合せで統一し、stableの通常テストは維持。異なるLLVM版で行の母数が異なるためD1/D2の値を混ぜない。0.9.4実行ファイルはR1証跡内tools配下に保持し再利用、恒久PATH変更なし。分岐測定はunstableであることを記録。今回の既存core疎通値はPhase 1の100%達成ではない。既存Format問題は保留。RV-04-01環境/変更前基準確保完了。
+
+## RV-04-02-A ケース識別テスト先行作成（2027-01-02）
+- 承認済み暫定テスト仕様第3章、第4章、暫定設計第2～5章、既存FixtureExchange（blob ae0517031c9858a891281d0087af055411545bc5）、Full Stage（blob 6986f0bd23beaff3ff426fa42939621bfa816053）/Integrated（blob d56a2c6ddfee2b139053e1c8c316f1408c4b490a）生成コードを参照。計算系は利用者指示に従い個別承認なしで進行。
+- `reference/crates/sansacloth-reference/src/validation/identity_tests.rs` にUT-001～003の実コードを登録（コミット eda4ba638bfaef6b6f620d2948b3a0a0547c6590、blob 5cfb93a6ee3a9afdf8bb175eb8adc9d28bf9c2ad）。独立条件表から全30/36件の構造化識別と既存ID、GSR両形式、重複なしを確認するテスト。テスト仕様第3.1節に配置と暫定API契約を追記（コミット f23134bbc1a957e2bf7c5bc8315d3d2bf91b2a06、blob 2cf368a9f1854ad4c820c76fa9f2b178a495c0e2）。暫定の型/関数名はテストを記述するための決定、承認済み意味論は変更なし。
+- validation/mod.rsと製品APIの宣言未作成のため当該ファイルは未接続・未コンパイル・未実行、PASSではない。テスト仕様130件うち先行コード3/117自動テスト、実機/目視13件は別。次はUT-004～010入力生成/検証、その後UT-011～019、IT-001～012。既存Solver・CI・正式HLDocS文書化は未変更。
