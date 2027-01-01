@@ -48,6 +48,13 @@
 
 数値照合は同じ既存入力値の保持と生成処理の意味を対象とし、描画精度とは区別する。元の値との比較方法、異常変種の具体的な投入境界・型、不足分岐はテスト実装前に確認する。未対応の外部ファイル機能は先行実装しない。
 
+### 3.1 テスト実装配置（RV-04-02-A）
+
+- [identity_tests.rs](../../reference/crates/sansacloth-reference/src/validation/identity_tests.rs) にUT-001～003を先行作成。テスト関数名は各番号と対応。2027-01-02時点ではvalidation/mod.rs未作成のため、未接続・未コンパイル・未実行。合格扱いにしない。
+- テストが要求する暫定Rust境界（製品実装はRV-05）: `basic_cases() -> Vec<CaseDescriptor>`、`gsr_007l_cases() -> Vec<CaseDescriptor>`。CaseDescriptorはBasic(BasicCaseDescriptor) / Gsr007l(Gsr007lCaseDescriptor)の構造化条件を持ち、PartialEqで照合可能とする。Basicは既存BasicExchangeScenario、GSRはGsrFixtureKindと既存GravitySupportLayout、共通のGravityCase/ConformityCase列挙型で構成。 `viewer_case_id(&self) -> String`、`gsr_integrated_case_id(&self) -> Option<String>`（BasicはNone）。名称はテスト契約上の仮決定、承認済み意味論を変更しない。
+- 独立の条件表から全30/36ケースの期待識別を組み立て、構造化条件の欠落・重複・ID衝突を検査する。GSRは36件の各条件でFull Stage/Integrated両形式を照合し、合計66ケース。期待条件は既存FixtureExchangeおよび2種類のGSR生成コードに由来する。Solver未起動。
+- 次にUT-004～010（入力生成・検証）、UT-011～019（Query/有限値検査）、IT-001～012（共通実行/診断停止）を作成する。テスト接続に必要な最小宣言は機能実装とは別管理する。
+
 ## 4. 共通実行API・Query・異常停止テスト（RV-03-03 承認済み）
 
 対象: RV-01-01～04/08～09/12/17～18、暫定設計第3～6章。既存Solverの動作・公開APIを変えず、共通化される入力、Query、逐次実行、結果集約および有限値検査を検証する。実際のWorker通知・GPU転送は後続テストで検証する。
