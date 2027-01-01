@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-01-C（Full Stage変更前基準生成待ち）
+現在工程: RV-04-01-D1（Stableカバレッジ計測環境確認待ち）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -345,3 +345,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者添付ログ「貼り付けたテキスト（1）(20270101-162246).txt」: 基準 `70d8fef188cc9e3d2edd8b313d844e4553ec5840`、証跡 `D:\WORKPLACE\M1SH\DEV\Backups\SansaCloth\RV-04-01-B\20270102-011805911\verification.log`。detached worktree source、隔離targetを確認。fetchでローカルorigin/developは f3ed62b に更新。Rust 1.95.0、rustfmt 1.9.0-stable、Clippy 0.1.95。
 - B-01 PASS、B-02 Format exit 1（既存CIと同じ11ファイル）、B-03 Clippy exit 0、B-04 Test exit 0、B-05 git status --short 出力なし。通常テスト98 PASS/0 FAIL/7 ignored（core 7、fixture 25、reference 58、結合8、doc 0）。ignoredは合格に含めない。Format問題は既存問題として保留し、現在のSolver・ソース・CIを修正しない。RT-001の変更前基準のみ確保、変更後比較は未実施。D空き14,962,806,784 bytes（約13.93 GiB）。
 - RV-04-01-C: 同じ隔離source/target・基準commitを再利用し、`cargo test --locked -p sansacloth-reference --test gsr_007l_full_stage_snapshot generate_gsr_007l_snapshot -- --ignored --exact --nocapture` でFull Stage基準JSONのみ明示的に生成。生成コード blob 6986f0bd23beaff3ff426fa42939621bfa816053、出力先 `reference/validation/surface-response-result/basic-v1/GSR-007L-full-stage.json`。隔離環境がcleanかつ出力未存在を確認してから実行し、36ケース・324 CP・Case/Stable IDの重複なし、schema、SHA-256、既存JSON変更なし、追跡済み差分なしを確認する。正本作業ツリーには書き込まない。RT-004の基準生成のみで新規APIとの比較は未実施。次はRV-04-01-D計測環境検証。正式HLDocS文書化は保留。
+
+## RV-04-01-C Full Stage変更前基準生成完了（2027-01-02）
+- 利用者実測ログ: `D:\WORKPLACE\M1SH\DEV\Backups\SansaCloth\RV-04-01-B\20270102-011805911\RV-04-01-C.log`。固定commit `70d8fef188cc9e3d2edd8b313d844e4553ec5840` の隔離worktree。C-01～C-05 PASS、既存生成テスト1/1 PASS、GSR-007L 36ケース324 CP、GRAVITY_MOVED=true、CONFORMITY_MOVED=true。schema GSR-007L-full-stage-v1、Case ID重複なし、各ケースのStable ID 0～8確認。
+- 既存JSON35ファイルのSHA-256変化なし、追跡済み差分なし。未追跡は生成した `reference/validation/surface-response-result/basic-v1/GSR-007L-full-stage.json` のみ。SHA-256 `786F5854676A621A7862F6102FEB59AF55D5C0D260DBD1D2513AE23015CB10D2`。隔離worktreeのファイルを維持し、正本へのコピー・コミットは不要。RT-004の変更前参照確保のみ完了、新APIとの比較は未実施。
+- RV-04-01-D1: インストール済みstable 1.95.0/llvm-tools/cargo-llvm-cov 0.8.5でcoreのlibrary UT（変更前7件）のみを対象に計測疎通。公式同版README（[v0.8.5](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.8.5/README.md)、blob 100ed7eca2986b337f594a765edc6209bab670f4）で `--lib`、`--json`、`--offline`、`CARGO_LLVM_COV_TARGET_DIR`、分岐nightly要件を確認。Backups内の別target・JSON出力、locked/offline、行・関数の測定母数と結果の取得を確認、基準snapshotハッシュ/追跡済みファイル不変を確認する。既存coreの数値は疎通結果でありPhase 1の100%カバレッジ合否には使用しない。D2の分岐用nightlyはstableから分離し、D1結果確認後に進める。既存ソース/CI/正式HLDocS文書化変更なし。
