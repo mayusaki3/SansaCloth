@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-03-09（テスト仕様統合・完了確認）
+現在工程: RV-04-01（テスト環境・変更前基準確認中）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -325,3 +325,12 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - [Phase 1暫定テスト仕様](./reference-viewer-phase1-test-spec.md) 第9章を承認済みに更新、第10章に全130項目の番号・件数、RV-01-01～19とのPhase別対応、カバレッジ測定方針案とRV-04以降の引継ぎを追加（コミット 0fc2d81ff082a1b25f3525f22f0d83107f09b003、blob 7237933142a0b74165926d1f4f4a0ead87379802）。要件正本・暫定設計は前回と同じblob。既存Workspace（blob 5bc873bf5438e6c26ebd1da2779290de65df5c6e）とCI（blob c8c78d6a89688ebcaf8c6f1c0ef263c3cbe920e4、fmt/clippy/cargo test）を確認。
 - UT対象は新規/変更する自プロジェクトの計算・判定ロジック（共通化コードを含む）を原則とし、行・関数・分岐100%案。実機依存呼出しの対象外候補は個別のパス・理由・IT/WT対応と承認を必要とする。LLVMベース計測（cargo-llvm-cov候補）はRV-04で対応版と測定可能性を確認し、実行・測定不能をPASSにしない。UTのみの測定と既存回帰・実機・目視を区別。
 - RV-03-09完了承認待ち。次はRV-04-01（テスト配置・実行/計測環境の確認と基準確保）。テストコード・機能実装・検証は未着手、正式HLDocS文書化保留。現在の件数は仕様上のテスト番号数で実績ではない。
+
+## RV-03-09 確定・RV-04-01開始（2027-01-01）
+- 利用者承認OK: RV-03完了、RV-04へ移行。全130項目（UT72/IT39/RT6/WT7/VT6）、要件照合、単体行・関数・分岐100%要求を確定。[暫定テスト仕様](./reference-viewer-phase1-test-spec.md) 更新（コミット 2a6274f8931b25043b5f716b14488d9da40a2e12、blob 001db4912416b4d98c8981b57fc5fd6e24c3d157）。計算系は既定設計に沿う限り承認扱い、実際の表現は実機で評価。HLDocS正式文書化は保留。
+- RV-04変更前基準: develop `70d8fef188cc9e3d2edd8b313d844e4553ec5840`（GSRの上記歴史的基準コミットとは別）。Workspaceはcore/fixture/referenceの3 crate、edition 2024、resolver 2。Viewer crateは未作成。既存CIはUbuntu stable、fmt/clippy/test、カバレッジなし。
+- 変更前[CI run 53140738786](https://github.com/mayusaki3/SansaCloth/actions/runs/53140738786): sanity成功、rust-referenceはFormat失敗（rustc 1.101.0、既存referenceの11ファイルの整形差分）。Clippy/Testはスキップで未確認。Viewer変更による回帰と区別し、既存失敗・整形修正は別途扱う。今回は既存ファイルの整形・CI・Solver変更をしない。
+- テスト配置方針: UTは対応するlibrary moduleの `#[cfg(test)]` テスト（関数名に `rv_p1_ut_数字`）、IT/RTは各crateの `tests/` に分類し対応番号を含む。WT/VTは実機手順と証跡。新規共通化コードはreference crateのvalidation、Viewerロジックは設計済みviewer crate。UT測定は対象crateの `--lib` と番号接頭辞等で分離し、IT/RTを混在させない。対象パスは追加・変更コードを具体化した後に照合する。
+- テスト専用観測境界: 読み取り専用任意コールバックと既定のWorker通信/協調中断境界を利用。異常注入はテスト用結果境界、タイミング依存試験は明示同期を使用し、既存assert、Solver、正常結果の意味を変えない。実機依存部分の測定除外は個別承認が必要。
+- 測定候補: [cargo-llvm-cov公式README](https://github.com/taiki-e/cargo-llvm-cov/blob/main/README.md)（blob 9d98a2462032222bf921d759e674488ca4598c07）で `--lib`、`--json`、`--fail-under-lines`、`--fail-under-functions`、実験的 `--branch`（nightly必須）を確認。通常stableは維持し、分岐計測に別nightlyを用いる候補。実機で利用可能な版・llvm-tools-preview・分岐JSON測定可能性を確認してから確定する。分岐計測不能を100%合格としない。
+- 次: Windows環境のHEAD/作業ツリー・Rust/Cargo/toolchain/LLVM計測ツール/空き容量の読み取り確認。変更前基準のCI相当検証をBackups配下の隔離環境で実施し、Full Stageの基準生成も同様に行う。実行コマンド/出力/終了コード/基準コミットを証跡化。既存正本snapshotは上書きしない。環境確認・隔離検証・テストコード・機能実装・カバレッジ・目視実測は未実施。
