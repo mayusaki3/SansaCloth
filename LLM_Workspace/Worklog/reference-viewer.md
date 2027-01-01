@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-01（テスト環境・変更前基準確認中）
+現在工程: RV-04-01-B（変更前隔離回帰検証待ち）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -334,3 +334,9 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - テスト専用観測境界: 読み取り専用任意コールバックと既定のWorker通信/協調中断境界を利用。異常注入はテスト用結果境界、タイミング依存試験は明示同期を使用し、既存assert、Solver、正常結果の意味を変えない。実機依存部分の測定除外は個別承認が必要。
 - 測定候補: [cargo-llvm-cov公式README](https://github.com/taiki-e/cargo-llvm-cov/blob/main/README.md)（blob 9d98a2462032222bf921d759e674488ca4598c07）で `--lib`、`--json`、`--fail-under-lines`、`--fail-under-functions`、実験的 `--branch`（nightly必須）を確認。通常stableは維持し、分岐計測に別nightlyを用いる候補。実機で利用可能な版・llvm-tools-preview・分岐JSON測定可能性を確認してから確定する。分岐計測不能を100%合格としない。
 - 次: Windows環境のHEAD/作業ツリー・Rust/Cargo/toolchain/LLVM計測ツール/空き容量の読み取り確認。変更前基準のCI相当検証をBackups配下の隔離環境で実施し、Full Stageの基準生成も同様に行う。実行コマンド/出力/終了コード/基準コミットを証跡化。既存正本snapshotは上書きしない。環境確認・隔離検証・テストコード・機能実装・カバレッジ・目視実測は未実施。
+
+## RV-04-01-A Windows環境確認（2027-01-02）
+- 利用者PowerShell実測ログ: develop、HEADおよびローカルorigin/developは `8cba4a33f9cb632528bfb5fe075fc5b73f77e782`。GitHub develop確認時点 `8e8b5ec9d86b88cf50b1d2df3e821504c9ba9be9`。追跡済み変更の表示なし、Godotバックアップ・O3DE __pycache__・ZIP・検証結果ディレクトリ等18未追跡項目あり。既存作業ツリーをcheckout/reset/cleanせず保護する。
+- rustc 1.95.0 (59807616e 2026-04-14)、cargo 1.95.0、x86_64-pc-windows-msvc、LLVM 22.1.2。stableのみ、llvm-tools/rustfmt/clippy導入済み、cargo-llvm-cov 0.8.5。最低Rust 1.95を満たす。行・関数・分岐実測は未実施。Nightly未導入のため分岐計測環境は後続で構築・確認し、通常stableの更新は行わない。
+- D空き15,599,407,104 bytes（約14.53 GiB）。容量を監視し、不要な新規toolchain/Viewer依存導入をまだ行わない。
+- RV-04-01-B: `git fetch origin develop` でオブジェクト取得後、固定変更前基準 `70d8fef188cc9e3d2edd8b313d844e4553ec5840` をBackups/SansaCloth/RV-04-01-B/日時/sourceのdetached worktreeへ展開。既存作業ツリーを変更しない。Cargo.lock（blob 9b9fefd026cedf98129b0f0cb7bd80299e9dbeed）を維持し、隔離targetでfmt/clippy/testを独立実行、各終了コード、環境・commit・作業ツリー状態をtranscript保存する。既存CI Format失敗のためClippy/Testをスキップしない。CIとのRust版差は記録する。Full Stage基準生成はBの結果確認後、同じ隔離環境で別工程として実施する（生成先は既存テストコード blob 6986f0bd23beaff3ff426fa42939621bfa816053 で確認済み）。回帰実測・機能実装・正式HLDocS文書化は未実施。
