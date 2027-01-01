@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-01-B（変更前隔離回帰検証待ち）
+現在工程: RV-04-01-C（Full Stage変更前基準生成待ち）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -340,3 +340,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - rustc 1.95.0 (59807616e 2026-04-14)、cargo 1.95.0、x86_64-pc-windows-msvc、LLVM 22.1.2。stableのみ、llvm-tools/rustfmt/clippy導入済み、cargo-llvm-cov 0.8.5。最低Rust 1.95を満たす。行・関数・分岐実測は未実施。Nightly未導入のため分岐計測環境は後続で構築・確認し、通常stableの更新は行わない。
 - D空き15,599,407,104 bytes（約14.53 GiB）。容量を監視し、不要な新規toolchain/Viewer依存導入をまだ行わない。
 - RV-04-01-B: `git fetch origin develop` でオブジェクト取得後、固定変更前基準 `70d8fef188cc9e3d2edd8b313d844e4553ec5840` をBackups/SansaCloth/RV-04-01-B/日時/sourceのdetached worktreeへ展開。既存作業ツリーを変更しない。Cargo.lock（blob 9b9fefd026cedf98129b0f0cb7bd80299e9dbeed）を維持し、隔離targetでfmt/clippy/testを独立実行、各終了コード、環境・commit・作業ツリー状態をtranscript保存する。既存CI Format失敗のためClippy/Testをスキップしない。CIとのRust版差は記録する。Full Stage基準生成はBの結果確認後、同じ隔離環境で別工程として実施する（生成先は既存テストコード blob 6986f0bd23beaff3ff426fa42939621bfa816053 で確認済み）。回帰実測・機能実装・正式HLDocS文書化は未実施。
+
+## RV-04-01-B 変更前隔離回帰検証完了（2027-01-02）
+- 利用者添付ログ「貼り付けたテキスト（1）(20270101-162246).txt」: 基準 `70d8fef188cc9e3d2edd8b313d844e4553ec5840`、証跡 `D:\WORKPLACE\M1SH\DEV\Backups\SansaCloth\RV-04-01-B\20270102-011805911\verification.log`。detached worktree source、隔離targetを確認。fetchでローカルorigin/developは f3ed62b に更新。Rust 1.95.0、rustfmt 1.9.0-stable、Clippy 0.1.95。
+- B-01 PASS、B-02 Format exit 1（既存CIと同じ11ファイル）、B-03 Clippy exit 0、B-04 Test exit 0、B-05 git status --short 出力なし。通常テスト98 PASS/0 FAIL/7 ignored（core 7、fixture 25、reference 58、結合8、doc 0）。ignoredは合格に含めない。Format問題は既存問題として保留し、現在のSolver・ソース・CIを修正しない。RT-001の変更前基準のみ確保、変更後比較は未実施。D空き14,962,806,784 bytes（約13.93 GiB）。
+- RV-04-01-C: 同じ隔離source/target・基準commitを再利用し、`cargo test --locked -p sansacloth-reference --test gsr_007l_full_stage_snapshot generate_gsr_007l_snapshot -- --ignored --exact --nocapture` でFull Stage基準JSONのみ明示的に生成。生成コード blob 6986f0bd23beaff3ff426fa42939621bfa816053、出力先 `reference/validation/surface-response-result/basic-v1/GSR-007L-full-stage.json`。隔離環境がcleanかつ出力未存在を確認してから実行し、36ケース・324 CP・Case/Stable IDの重複なし、schema、SHA-256、既存JSON変更なし、追跡済み差分なしを確認する。正本作業ツリーには書き込まない。RT-004の基準生成のみで新規APIとの比較は未実施。次はRV-04-01-D計測環境検証。正式HLDocS文書化は保留。
