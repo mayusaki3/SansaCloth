@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-01-D2（Nightly分岐カバレッジ計測環境確認待ち）
+現在工程: RV-04-01-D2-R1（計測ツール互換性再検証待ち）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -354,3 +354,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 ## RV-04-01-D1 Stableカバレッジ計測確認完了（2027-01-02）
 - 利用者実測ログ: `D:\WORKPLACE\M1SH\DEV\Backups\SansaCloth\RV-04-01-B\20270102-011805911\RV-04-01-D1-20270102-015719099\verification.log`。D1-01～04 PASS。stable 1.95.0、LLVM 22.1.2、cargo-llvm-cov 0.8.5。core lib UT 7/7 PASS。行102/106（96.22641509433963%）、関数13/14（92.85714285714286%）。coverage.json SHA-256 `E83830F5956C6E12A6AB3DB4CBC81F24BC72AF332BC25B9C05D6D1C77523100B`。追跡済み差分なし・Full Stageハッシュ一致。既存coreの計測疎通であり100%要求の合格ではない。D空き11,497,340,928 bytes（約10.71 GiB）。
 - RV-04-01-D2: stableを更新せず、別の日時固定nightly（候補 `nightly-2027-01-01-x86_64-pc-windows-msvc`、配布可否未確認）をminimal + llvm-tools-previewで追加。Rustup home所在とDの空き容量を事前確認し、一時的な保守的実行ガード5 GiBを設ける。配布不可/領域不足時は停止・報告。既存coreのUTのみを `cargo +<nightly> llvm-cov --locked --offline -p sansacloth-core --lib --branch --json --output-path <path>` で別targetに計測し、分岐母数>0/計測値、通常7件PASS、基準snapshot/追跡済み差分/Stable不変性を確認する。実測のtoolchain版を記録し、Phase 1の100%測定とは区別。Nightly追加以外に既存環境を変更しない。既存コード・CI・HLDocS正式文書化は変更なし。
+
+## RV-04-01-D2 実測・D2-R1開始（2027-01-02）
+- 利用者ログ `D:\WORKPLACE\M1SH\DEV\Backups\SansaCloth\RV-04-01-B\20270102-011805911\RV-04-01-D2-20270102-020536820\verification.log`。nightly-2027-01-01-x86_64-pc-windows-msvc導入PASS、rustc 1.103.0-nightly (6537fe452574a8fddf4c197a7611922aac96d8f3)、LLVM 23.1.8、cargo 1.103.0-nightly。stableがactive/defaultであることをD2-02で確認。UT 7/7 PASSだが、cargo-llvm-cov 0.8.5がobject files収集に失敗。D2-03のレポート生成FAIL、D2-04/05未実施。分岐カバレッジ未取得。D空き11,554,557,952 bytes、C空き31,474,053,120 bytes、RustupHomeはCドライブ。
+- 原因候補: 新しいCargo build-dir v2の出力場所（実測 `debug/build/sansacloth-core/b6899a7fa63635fa/out/`）と0.8.5の探索互換性。公式[PR #483](https://github.com/taiki-e/cargo-llvm-cov/pull/483)は0.8.6でv2対応、[PR #521](https://github.com/taiki-e/cargo-llvm-cov/pull/521)は0.9.1でWindowsパス照合修正。原因確定は再検証後。
+- D2-R1: [公式v0.9.4 release](https://github.com/taiki-e/cargo-llvm-cov/releases/tag/v0.9.4)のx86_64 MSVC zip（1,686,269 bytes、GitHub release asset SHA-256 `dd6d75f0819ff6249a023d01d346fd82abe945ecee5157081ac6b326de6449e2`）をBackups配下に保存・展開、検証用にだけ明示パスから実行する。既存0.8.5、stable/nightly、ソース・CIを変更しない。固定nightlyで新規隔離targetを使用しUT7件・分岐JSON取得・基準ハッシュ/追跡済みソース/stable/既存0.8.5不変を確認する。旧失敗証跡を保存。HLDocS正式文書化保留。
