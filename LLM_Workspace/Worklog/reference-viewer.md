@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-02-C（Surface Queryテスト先行作成済み、有限値検査へ）
+現在工程: RV-04-02-D（有限値検査テスト先行作成済み、共通実行ITへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -378,3 +378,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKおよび計算系承認済み方針に従い、UT-011～016を `reference/crates/sansacloth-reference/src/validation/query_tests.rs` に登録（コミット c526b0276bfd0a9bd1030158537c9e28e358b9e0、blob f1bc04795c6596a754d3e55337b2223a8517e86f）。既存Basic exporter（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）、Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、FixtureExchange（blob ae0517031c9858a891281d0087af055411545bc5）、先行input_tests（blob 743f9b70b0f457f1ae677fe678f2946d2dcb598d）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）を参照。
 - 三角形補間・幾何法線・共有辺の探索順・分母/重みの境界値と後続候補検索・符号付き離隔・GSR解析面の表示メッシュ非依存（243入力×2）・直接Query不正入力panicを検査するコードを作成。暫定テスト仕様第4.1.1節に配置・API契約・境界を追記（コミット a778e57e430712208c78dea0d0c4cee2802e43d6、blob 19ae859a18e8bafe2b7c6cd756c394473c8d79e9）。内部API名はテスト作成用の暫定決定であり既存Solver意味論・許容値を変更しない。
 - RV-04-02先行テストコード16/31（UT-001～016）、全自動テスト16/117。validation/mod.rsと製品API未作成のため未接続・未コンパイル・未実行、合格件数0。次はRV-04-02-D有限値検査UT-017～019、その後共通実行IT-001～012。既存Solver、snapshot、CI、HLDocS正式文書化は未変更。Windows追加ビルドなし。
+
+## RV-04-02-D 有限値検査テスト先行作成（2027-01-02）
+- 利用者OKおよび計算系承認済み方針に従い、UT-017～019を `reference/crates/sansacloth-reference/src/validation/finite_tests.rs` に登録（コミット 2d25d03e4429b31e3bbd950abb117ec9c117a05d、blob 3ac75bf5c4dee65365311d96abbe73199f8446d5）。暫定テスト仕様第4.3節（blob 19ae859a18e8bafe2b7c6cd756c394473c8d79e9）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、core SurfaceReference（blob f038b62d525dba874b1c6b71520f128d1aeb38eb）、先行input_tests（blob 743f9b70b0f457f1ae677fe678f2946d2dcb598d）を参照。
+- UT-017は通常/極端な有限値2入力、UT-018は全取得27スカラー項目×3 CP×3非有限値の243変種でStage・Strip ID・Stable ID・項目を特定するテスト。UT-019は同243変種と複数異常1変種で全Debug配列のビット表現・識別値・Support・長さ・順序の保持を照合する。合計489入力検査（UT-018/019は同じ変種を別の判定で再利用）。Supportは独立数値配列でなく初期位置に対応。複数異常の診断順は固定しない。暫定内部APIと診断項目を第4.3.1節に記録（コミット 9172aeee485eb4c5946bca7d7811b6266d14e1c9、blob dc20daeee39cef5d3f9beed6ca88b66361ce5634）。
+- RV-04-02先行テストコード19/31（UT-001～019）、全自動テスト19/117。validation/mod.rs/製品API未作成により未接続・未コンパイル・未実行、合格件数0、カバレッジ未計測。次はRV-04-02-E（共通ケース実行IT-001～008、異常停止IT-009～012の先行作成を段階化）。異常Debugの所有・後続Strip停止はITで、GPU転送禁止は後続表示テストで確認。既存Solver・snapshot・CI・正式HLDocS文書化は未変更。Windows追加ビルドなし。
