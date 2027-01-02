@@ -407,12 +407,12 @@ fn rv_p1_ut_010_invalid_input_is_rejected_without_repair() {
             let mut invalid = preserved.clone();
             let strip = &mut invalid.strips[0];
             match field {
-                0 => { strip.solver_input.positions_m.pop(); }
-                1 => { strip.solver_input.surface_references.pop(); }
-                2 => { strip.solver_input.is_anchor.pop(); }
-                3 => { strip.solver_input.is_contact.pop(); }
-                4 => { strip.solver_input.supported_strip.pop(); }
-                5 => { strip.points.pop(); }
+                0 => { let _ = strip.solver_input.positions_m.pop(); }
+                1 => { let _ = strip.solver_input.surface_references.pop(); }
+                2 => { let _ = strip.solver_input.is_anchor.pop(); }
+                3 => { let _ = strip.solver_input.is_contact.pop(); }
+                4 => { let _ = strip.solver_input.supported_strip.pop(); }
+                5 => { let _ = strip.points.pop(); }
                 _ => unreachable!(),
             }
             let before = invalid.clone();
