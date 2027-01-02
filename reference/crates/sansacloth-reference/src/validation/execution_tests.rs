@@ -397,3 +397,210 @@ fn rv_p1_it_008_independent_case_reexecution() {
         assert_same(&first, &again);
     }
 }
+
+/// Faults introduced only into a returned Debug, never into an actual
+/// production Solver's calculation or assertion logic.
+#[derive(Clone, Copy, Debug)]
+enum ResultFault {
+    InitialNegativeInf,
+    GravityNaN,
+    FinalNormalPositiveInf,
+    DiagnosticPayload,
+}
+
+impl ResultFault {
+    /// Injects one non-finite scalar at a known CP. DiagnosticPayload also
+    /// sets an unrelated finite signed zero to test exact preservation.
+    fn inject(self, debug: &mut crate::ReferenceSurfaceSolverDebug, cp: usize) {
+        match self {
+            Self::InitialNegativeInf => debug.initial_positions_m[cp].x = f64::NEG_INFINITY,
+            Self::GravityNaN => debug.gravity_positions_m[cp].y = f64::NAN,
+            Self::FinalNormalPositiveInf => debug.final_result.surface_normals[cp].z = f64::INFINITY,
+            Self::DiagnosticPayload => {
+                debug.final_result.surface_references[cp].u =
+                    f64::from_bits(0xfff8_0000_0000_0042);
+                debug.bridge_positions_m[0].x = -0.0;
+            }
+        }
+    }
+
+    /// Independent expected inspector label, matching the finite UT contract.
+    fn expected(self) -> (super::NonFiniteStage, &'static str) {
+        use super::NonFiniteStage as S;
+        match self {
+            Self::InitialNegativeInf => (S::Initial, "initial_positions_m.x"),
+            Self::GravityNaN => (S::Gravity, "gravity_positions_m.y"),
+            Self::FinalNormalPositiveInf => (S::Final, "surface_normals.z"),
+            Self::DiagnosticPayload => (S::Final, "surface_references.u"),
+        }
+    }
+}
+
+/// Executes the actual case with a test-only mutation of a returned Debug.
+/// Confirms that the execution pipeline inspects the mutated data, never
+/// aggregates it as a normal result, and returns its unchanged diagnostic
+/// original. Every previously notified Strip must match its normal baseline.
+fn assert_nonfinite_stop(case: &CaseDescriptor, target: u64, fault: ResultFault) {
+    use super::finite_tests::bits;
+    use ExecutionOperation as O;
+
+    let baseline = completed(execute_case(case, None));
+    assert_shape(&baseline, case);
+    let expected_strip = &baseline.strips[target as usize];
+    assert_eq!(expected_strip.strip_id, target);
+    let cp = expected_strip.points.len() / 2;
+    let stable_id = expected_strip.points[cp].stable_id;
+    let mut expected_debug = expected_strip.debug.clone();
+    fault.inject(&mut expected_debug, cp);
+    let expected_bits = bits(&expected_debug);
+
+    let trace = RefCell::new(Vec::new());
+    let mut returned = Vec::new();
+    let mut injected_bits = None;
+    let mut after_solve = |id: u64, debug: &mut crate::ReferenceSurfaceSolverDebug| {
+        assert_eq!(debug, &baseline.strips[id as usize].debug, "unmodified Solver output");
+        returned.push(id);
+        if id == target {
+            fault.inject(debug, cp);
+            injected_bits = Some(bits(debug));
+        }
+    };
+    let mut notified = Vec::new();
+    let mut callback = |event: CaseEvent<'_>| {
+        match &event {
+            CaseEvent::StripCompleted(strip) => {
+                assert_eq!(strip.points, baseline.strips[strip.strip_id as usize].points);
+                assert_eq!(strip.debug, baseline.strips[strip.strip_id as usize].debug);
+                notified.push(strip.strip_id);
+            }
+            CaseEvent::CaseCompleted(_) => panic!("abnormal case must not complete"),
+            _ => {}
+        }
+        trace.borrow_mut().push(Trace::Event(event_id(event)));
+        ExecutionControl::Continue
+    };
+    let mut observe = |op| trace.borrow_mut().push(Trace::Operation(op));
+    let outcome = execute_case_with_test_hooks(case, Some(&mut callback), ExecutionTestHooks {
+        observe: Some(&mut observe), after_solve: Some(&mut after_solve), ..Default::default()
+    });
+
+    let CaseExecutionOutcome::Failed(failure) = outcome else {
+        panic!("non-finite Debug must yield Failed");
+    };
+    assert_eq!(failure.kind, ExecutionFailureKind::NonFiniteResult);
+    assert_eq!(&failure.case, case);
+    assert_eq!(failure.strip_id, Some(target));
+    assert!(failure.input_error.is_none());
+
+    let diagnostic = failure.nonfinite.expect("non-finite diagnostic required");
+    let (stage, field) = fault.expected();
+    assert_eq!(diagnostic.stage, stage);
+    assert_eq!(diagnostic.field, field);
+    assert_eq!(diagnostic.strip_id, target);
+    assert_eq!(diagnostic.stable_id, stable_id);
+
+    // Inspect owned failure data after completion of the execution call.
+    let abnormal = failure.abnormal_strip.expect("original abnormal Strip required");
+    assert_eq!(abnormal.strip_id, target);
+    assert_eq!(abnormal.points, expected_strip.points);
+    assert_eq!(injected_bits.as_ref(), Some(&expected_bits));
+    assert_eq!(bits(&abnormal.debug), expected_bits);
+    assert_eq!(returned, (0..=target).collect::<Vec<_>>());
+    assert_eq!(notified, (0..target).collect::<Vec<_>>());
+
+    // The failed Strip has a returned Debug but no successful StripCompleted.
+    // Neither future solve calls nor aggregate/CaseCompleted may occur.
+    let expected = expected_trace(strip_count(case));
+    let end = expected.iter().position(|e| *e == Trace::Operation(O::InspectStrip(target))).unwrap();
+    assert_eq!(trace.borrow().as_slice(), &expected[..=end], "fault {fault:?}, Strip {target}");
+}
+
+/// RV-P1-IT-009: First, middle, and last Basic Strips must stop the case
+/// for each non-finite class, including the final Strip.
+#[test]
+fn rv_p1_it_009_basic_nonfinite_stops_after_returned_strip() {
+    let [basic, _] = representatives();
+    for id in [0, 3, 6] {
+        for fault in [ResultFault::InitialNegativeInf, ResultFault::GravityNaN,
+            ResultFault::FinalNormalPositiveInf] {
+            assert_nonfinite_stop(&basic, id, fault);
+        }
+    }
+}
+
+/// RV-P1-IT-010: No successful aggregation of an abnormal single Strip.
+#[test]
+fn rv_p1_it_010_gsr_nonfinite_is_not_completed() {
+    let [_, gsr] = representatives();
+    for fault in [ResultFault::InitialNegativeInf, ResultFault::GravityNaN,
+        ResultFault::FinalNormalPositiveInf] {
+        assert_nonfinite_stop(&gsr, 0, fault);
+    }
+}
+
+/// RV-P1-IT-011: Previous successful Strip notifications do not imply partial
+/// case success. Preserve every acquired field of the abnormal Strip, including
+/// the exact NaN payload and signed zero; no GUI/GPU is exercised here.
+#[test]
+fn rv_p1_it_011_diagnostic_original_survives_previous_successes() {
+    let [basic, _] = representatives();
+    assert_nonfinite_stop(&basic, 3, ResultFault::DiagnosticPayload);
+}
+
+/// RV-P1-IT-012: Actual Solver assertion unwinds through the case boundary.
+/// The test-only hook mutates only a local copy of Solver input immediately
+/// before the real solve_with_debug call, bypassing input validation for this
+/// one fault. No Debug is returned by that call and none may be synthesized.
+/// A test catch_unwind models the outer Worker boundary; Worker recovery is
+/// checked separately in RV-04-03.
+#[test]
+fn rv_p1_it_012_solver_panic_does_not_fabricate_debug() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use ExecutionOperation as O;
+
+    let [basic, gsr] = representatives();
+    for (case, target) in [(basic, 0), (basic, 3), (basic, 6), (gsr, 0)] {
+        let trace = RefCell::new(Vec::new());
+        let mut attempted = Vec::new();
+        let mut returned = Vec::new();
+        let mut before_solve = |id: u64, input: &mut crate::ReferenceSurfaceSolverInput| {
+            attempted.push(id);
+            if id == target {
+                // Existing solve_with_debug asserts length equality before
+                // producing any Debug. Do not panic in the test hook itself.
+                input.surface_references.pop();
+            }
+        };
+        let mut after_solve = |id: u64, _debug: &mut crate::ReferenceSurfaceSolverDebug| {
+            returned.push(id);
+        };
+        let mut callback = |event: CaseEvent<'_>| {
+            trace.borrow_mut().push(Trace::Event(event_id(event)));
+            ExecutionControl::Continue
+        };
+        let mut observe = |op| trace.borrow_mut().push(Trace::Operation(op));
+        let caught = catch_unwind(AssertUnwindSafe(|| {
+            execute_case_with_test_hooks(&case, Some(&mut callback), ExecutionTestHooks {
+                observe: Some(&mut observe), before_solve: Some(&mut before_solve),
+                after_solve: Some(&mut after_solve), ..Default::default()
+            })
+        }));
+        // Dropping closures makes their exclusive borrows end explicitly.
+        drop(before_solve);
+        drop(after_solve);
+        let payload = caught.expect_err("Solver panic must propagate to outer Worker boundary");
+        let message = payload.downcast_ref::<String>().map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&'static str>().copied())
+            .expect("assertion panic payload");
+        assert!(message.contains("assertion") && message.contains("left == right"),
+            "expected existing Solver length assertion, got {message}");
+        assert_eq!(attempted, (0..=target).collect::<Vec<_>>());
+        assert_eq!(returned, (0..target).collect::<Vec<_>>());
+
+        // No InspectStrip, successful StripCompleted or aggregation for the
+        // panicking call, and no later Strip begins.
+        let expected = expected_trace(strip_count(&case));
+        let end = expected.iter().position(|e| *e == Trace::Operation(O::SolveStrip(target))).unwrap();
+        assert_eq!(trace.borrow().as_slice(), &expected[..=end]);
+    }
+}
