@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-03完了（Worker・要求管理27件先行作成済み、RV-04-04へ）
+現在工程: RV-04-04-A（Stage表示・原本と派生データUT-032～038先行作成済み、CP選択UTへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -424,3 +424,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりIT-024～027を `reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs` に追記（コミット 2891f93770a9838ad784627c9897306f89aedd98、blob 5f7760014274999fbefcca70eec17ff0c17bbb5c）。暫定テスト仕様（blob f096a54d4a6762d1477e9b08ea0c8a46ddeaad0e）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行Worker IT（blob a698f90b4a5ce5608f9d5638bf105824c93d0142）、要求管理UTを参照。
 - IT-024待機中終了2変種、IT-025 Basic先頭/中間Strip終了2変種、IT-026 GSR単一Strip終了1変種、IT-027正常終端競合6変種＋異常切断競合4変種、計15変種。実Shutdown送信1回、待機破棄、実行確定済みStrip完了、後続停止、終了中Completed不採用、Stopped、実スレッド終了とjoinを検査する。実Worker異常終了直前の終端送信有無を区別し、未送達を成功扱いせず、既送信通知を破棄しない。
 - 暫定受信・join契約をテスト仕様第5.2.4節に記録（コミット a4c03e8a3526e8718c98a224bca8b5accb0914e1、blob 8f903df628dbe03e6311156a733560b5105d6fe5）。RV-04-03先行テスト27/27（UT-020～031、IT-013～027）、Phase 1自動テスト58/117。RV-04-03先行作成完了。Viewer crate・製品API・観測境界未実装、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04（Stage・CP・Dirty Flag・幾何・カメラ・断面のUT/IT）。
+
+## RV-04-04-A Stage表示・原本と派生データテスト先行作成（2027-01-02）
+- 利用者OKによりUT-032～038を `reference/crates/sansacloth-reference-viewer/src/display/stage_tests.rs` に登録（コミット 0d9ec55a98fa1f5a35b9f56ac34c3f8c85fe2658、blob a56c0c3ed30b5851727994467a10545abaa0af40）。暫定テスト仕様（blob 8f903df628dbe03e6311156a733560b5105d6fe5）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Solver（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、先行入力/実行/有限値テストおよびFixtureExchangeを参照。
+- Basic/GSRの生成入力と相異なる合成Debugを用い、全7 Stage/全CPの位置参照と付帯情報の対応、未取得とゼロの区別、Body/Cloth線分の分離、取得済み選択CP・重力情報、f64原本保持と描画境界f32変換、正常採用結果のみの表示受付を検査する。異常座標/離隔NaN・±Inf、取消、不採用、panicは正常表示へ渡さず、異常診断原本は保持する。実Solverを呼ばず実描画の表現品質を先行固定しない。
+- 暫定内部境界を第6.1.1節へ記録（コミット ea5f54bfd7b39c2e9650ab72df2475d36a676590、blob af5849deac1ecbaa6f404d3fe6fb8d6b0156e3a6）。RV-04-04先行テスト7/53、Phase 1自動テスト65/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-B（CP選択・共有表示状態UT-039～048）。
