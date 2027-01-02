@@ -411,6 +411,20 @@ fn rv_p1_ut_028_invalid_and_abnormal_notifications_are_not_success() {
         assert_eq!(manager.receive_notice(completion(&next.request)), E::Ignored);
         assert_eq!(manager.active_id(), None);
     }
+
+    // A replaced request can still fail before cooperative cancellation
+    // takes effect. Report its failure, without accepting any result.
+    let mut manager = RequestManager::default();
+    enqueue(&mut manager, 1, &[]);
+    let old = manager.dispatch_next().unwrap();
+    started(&mut manager, 1);
+    enqueue(&mut manager, 2, &[1]);
+    assert!(old.cancel.load(Ordering::Acquire));
+    assert_eq!(manager.receive_notice(N::Failed(1)), E::Failed(1));
+    let next = manager.dispatch_next().unwrap();
+    assert_eq!(next.request.id, 2);
+    started(&mut manager, 2);
+    assert_eq!(manager.receive_notice(completion(&next.request)), adoption(&next.request));
 }
 
 /// RV-P1-UT-029: Sending, Started and Progress cannot release the slot.
