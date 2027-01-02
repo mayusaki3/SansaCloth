@@ -222,6 +222,15 @@ panic=abort等の捕捉不能異常の復旧を本テストの成功条件に含
 - 同期点はmpscを使用し、30秒のrecv_timeoutはデッドロック防止用で性能要件ではない。任意sleepなし。ゲートはテスト異常時も送信端破棄で解除可能、タイムアウトはテスト失敗。GUI/GL実ウィンドウとOS終了処理は実機対象。停止通知/通常joinの基本経路を利用し、詳細な異常/終了競合はIT-021～027で検証する。
 - 以上はテスト記述用の暫定内部境界。Viewer crate/製品実装未作成のため未接続・未コンパイル・未実行、カバレッジ未計測。次はIT-017～020（実行中置換、中断、旧終端競合）。
 
+#### 5.2.2 協調中断・旧終端競合テスト実装（RV-04-03-D）
+
+- [worker_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs) にIT-017～020を追記。IT-017はBasic先頭/中間Strip（0/3）の2変種、IT-018はGSR単一Stripの1変種。Continue確定後のBeforeStripゲートで完全置換要求を登録し、実行確定済みのStripはSolverを呼び完了させ、StripCompleted境界で中断確認してCancelledを1回通知することを検査する。BeforeStrip/AfterStrip列を照合し後続Stripの未実行を確認。GUI未受信の終端送信済み状態でも後続送信不可、受信後にのみ新要求を実行し採用する。
+- IT-019は完全置換7必要条件の各1項目不成立×Basic/GSRの14変種。不成立の条件事実はテスト用前提として組ごとに与え、実RequestManagerが判定する。実行用CaseDescriptor自体には不正値を注入しない。先行の全Strip完了・正常結果採用・後続の逐次実行を検証する。
+- IT-020はBasic/GSR×旧終端の競合順3（6変種）。(1) 旧ケース結果確定後・終端送信前に置換登録、(2) 旧終端送信済み・GUI未受信時に置換登録、(3) 旧終端正規受信後に置換登録。1/2では実Completed payloadは保持してもNoticeEffect::DiscardedCompletedで不採用、3では置換前の旧結果は正規採用し新要求も後に採用する。競合後の旧CompletedをCancelledに見せかけず、中断成否と採用判断を独立確認する。
+- Viewerテスト専用WorkerTestEvent::BeforeTerminal { request_id }を追加する。実共通ケースAPIの終端結果が確定した後、同一通知チャネルへの終端送信直前の実境界。正常結果確定後はCaseCompleted以後のCancelを無効とする既存設計どおり、テスト同期点で新しい終端結果に変換しない。TerminalSentは従来どおり送信成功/Wake後。HarnessのゲートをBeforeStrip/BeforeTerminalから選択可能にし、任意sleepを使わずmpscで同期する。
+- BeforeStripはContinue確定後、AfterStripは返却Debugの有限値検査成功後、StripCompletedでCancelを返す場合にも観測する。Solver内部処理を直接保留するものではなく、実行確定と協調中断の境界を検証する。異常注入やSolverアルゴリズム変更なし。実描画の上書き防止は採用効果を確認する本テストに加え後続表示側で検証する。
+- IT-017～020の計23変種。Viewer crate/製品API/テスト境界未実装、未接続・未コンパイル・未実行、カバレッジ未計測。次はIT-021～023（Worker異常・復旧）、その後IT-024～027（Worker終了・競合）。
+
 ## 6. Stage表示・表示状態・CP選択テスト（RV-03-05 承認済み）
 
 対象: RV-01-01/02/08～12/15/17～18、暫定設計第4・7～9章、RV-02-04/21～25/32/37。実際のGL描画、カメラ/断面の幾何演算詳細、色や操作感の評価は後続の対応テストとする。
