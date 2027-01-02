@@ -120,6 +120,15 @@ Basicの現行exporterのUV重心補間、探索順、幾何法線と許容値�
 
 数値比較は既存Query/直接Solverとの同一条件照合を基準とする。既存保存結果との許容誤差・出力互換検証は回帰テストで具体化する。UT/ITのテスト用注入境界・観測方法は実装時に具体化し、公開APIや本番コードに不要な制御を追加しない。
 
+#### 4.3.1 有限値検査テスト実装（RV-04-02-D）
+
+- [finite_tests.rs](../../reference/crates/sansacloth-reference/src/validation/finite_tests.rs) にUT-017～019を先行配置。既存 `ReferenceSurfaceSolverDebug` と `SurfaceResponseResult` を直接構築し、Solverの実行・assert無効化・snapshot書換えは行わない。CP対応は先行テストと同じ `ControlPointIdentity`（stable_id、strip_id、strip_order、input_index）。テストでは配列添字と異なる非昇順のStable IDを用いる。
+- UT-017: 通常有限値と極端な有限値（最大有限値、正負の値、最小正のsubnormal、符号付きゼロ等）の2入力を検査。有限値検査は物理的妥当性や一般異常検出とは区別し、有限値だけを理由に異常としない。
+- UT-018: 8ベクトル配列の各3成分（初期、Bridge、Gravity、Conformity、Collision、Final位置、Final面位置、Final面法線）およびFinal離隔・SurfaceReferenceのu/v（計27スカラー項目）に対し、3 CP×NaN/+Inf/-Infを個別注入する243変種。各異常のStage・Strip ID・Stable ID・対象成分を照合する。Supportは列挙値、Domain IDは整数であり非有限値の注入対象外。Support用の独立位置配列を生成しない。
+- UT-019: 同じ243変種を対象に全取得配列の長さ・順序・全数値のビット表現・Domain ID・Support列挙値を検査前後で比較する。複数異常（異なるNaNペイロード、負のInf）を同時に含む追加1変種でも原本保持と実在する異常の識別を確認する。複数異常の報告順序は固定しない。
+- 暫定内部API: `check_strip_finite(strip_id: u64, points: &[ControlPointIdentity], debug: &ReferenceSurfaceSolverDebug) -> Result<(), NonFiniteDiagnostic>`。入力とDebugは構造対応済み・読み取り専用。診断はstage（Copy/Debug/PartialEqの `NonFiniteStage`: Initial/Bridge/Gravity/Conformity/Collision/Final）、strip_id、stable_id（u64）、field（既存Debugのフィールド名とベクトル成分またはUV成分を示す文字列。例: `gravity_positions_m.y`、`surface_references.u`）を持つ。診断はDebug原本を置換しない。所有する異常Debugの保持・後続Strip停止・Failed結果の確認はIT-009～012、GPU転送禁止は後続表示テストで検証する。命名・ラベルはテスト記述用の暫定決定であり既存Solverや公開APIの仕様変更ではない。
+- validation/mod.rsおよび製品API未作成につき、未接続・未コンパイル・未実行。カバレッジ未計測。
+
 ## 5. Worker・要求管理テスト（RV-03-04 承認済み）
 
 対象: RV-01-02～04/08～09/15/17～18、暫定設計第5・6・9章、RV-02-17～20/35。GUIの要求・状態管理と単一Workerの共通ケース実行を分離して検証する。要求の目的・依存関係はテスト上の前提として明示し、Phase 1に汎用依存管理機構を追加する要求ではない。
