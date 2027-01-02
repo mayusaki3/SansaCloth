@@ -53,7 +53,7 @@ fn panels(mode: PanelMode, altered: bool) -> PanelState {
 
 /// Builds a shared state after initial result adoption with an explicit
 /// camera/section setup; automatic initial Fit is separately tested at UT-057.
-fn state(basic: bool) -> ViewerState {
+pub(super) fn state(basic: bool) -> ViewerState {
     ViewerState::new(fixture(basic, GravityCase::On), camera(false),
         section(false), panels(PanelMode::Both, false))
 }
