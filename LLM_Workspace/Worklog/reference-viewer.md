@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-02-D（有限値検査テスト先行作成済み、共通実行ITへ）
+現在工程: RV-04-02-E1（共通ケース実行IT-001～008先行作成済み、異常停止ITへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -383,3 +383,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKおよび計算系承認済み方針に従い、UT-017～019を `reference/crates/sansacloth-reference/src/validation/finite_tests.rs` に登録（コミット 2d25d03e4429b31e3bbd950abb117ec9c117a05d、blob 3ac75bf5c4dee65365311d96abbe73199f8446d5）。暫定テスト仕様第4.3節（blob 19ae859a18e8bafe2b7c6cd756c394473c8d79e9）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、core SurfaceReference（blob f038b62d525dba874b1c6b71520f128d1aeb38eb）、先行input_tests（blob 743f9b70b0f457f1ae677fe678f2946d2dcb598d）を参照。
 - UT-017は通常/極端な有限値2入力、UT-018は全取得27スカラー項目×3 CP×3非有限値の243変種でStage・Strip ID・Stable ID・項目を特定するテスト。UT-019は同243変種と複数異常1変種で全Debug配列のビット表現・識別値・Support・長さ・順序の保持を照合する。合計489入力検査（UT-018/019は同じ変種を別の判定で再利用）。Supportは独立数値配列でなく初期位置に対応。複数異常の診断順は固定しない。暫定内部APIと診断項目を第4.3.1節に記録（コミット 9172aeee485eb4c5946bca7d7811b6266d14e1c9、blob dc20daeee39cef5d3f9beed6ca88b66361ce5634）。
 - RV-04-02先行テストコード19/31（UT-001～019）、全自動テスト19/117。validation/mod.rs/製品API未作成により未接続・未コンパイル・未実行、合格件数0、カバレッジ未計測。次はRV-04-02-E（共通ケース実行IT-001～008、異常停止IT-009～012の先行作成を段階化）。異常Debugの所有・後続Strip停止はITで、GPU転送禁止は後続表示テストで確認。既存Solver・snapshot・CI・正式HLDocS文書化は未変更。Windows追加ビルドなし。
+
+## RV-04-02-E1 共通ケース実行テスト先行作成（2027-01-02）
+- 利用者OKと計算系承認済み方針によりIT-001～008を `reference/crates/sansacloth-reference/src/validation/execution_tests.rs` に登録（コミット a8ed371630e7e58a1a2ac48e49906154b0211479、blob 899b68578e1f44ff396719b4e16d93298bc44789）。暫定テスト仕様（blob dc20daeee39cef5d3f9beed6ca88b66361ce5634）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、Basic exporter（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）、先行入力/識別/Query/有限値テストを参照。
+- 独立条件表の66ケース・246 Stripについて正常完了・Continue通知・実行操作順・入力Arc/CP対応・直接Solver Debug比較を検査。全Cancel可能通知22変種、完了通知Cancel 2ケース、入力生成/検証エラー16変種、Query準備/Strip実行失敗10変種、異系統を挟む独立再実行を対象とする。実処理開始境界の観測/注入は同一内部実行経路のテスト専用機構。InputGeneratedは検証成功後、InspectStripは返却直後とする暫定境界。API/診断名と配置をテスト仕様第4.2.1節に追記（コミット 1b878f12c452b934a7255a3adda7de1a8f40b151、blob 3bf4b50f696cb7fe8a58f5e2cc4537422d727178）。既存Solver・公開Solver API・snapshot・CIは未変更。
+- RV-04-02先行テストコード27/31（UT-001～019、IT-001～008）、全自動テスト27/117。validation/mod.rs・製品API・観測境界未作成のため未接続・未コンパイル・未実行、合格件数0、カバレッジ未計測。Windows追加ビルドなし。次はRV-04-02-E2（IT-009～012、非有限値検出、診断原本保持、後続停止、panic時の未取得データ扱い）。HLDocS正式文書化保留。
