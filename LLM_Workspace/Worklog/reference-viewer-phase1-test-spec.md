@@ -365,6 +365,25 @@ RV-04-04先行コード21/53、Phase 1自動テスト79/117。Viewer crate/製�
 | RV-P1-IT-033 | 非有限値を含むFailed診断を表示側へ通知 | 異常を分類して通知・保持し、正常な描画派生データに不正座標を渡さない。未返却Stageを表示済みとしない。GPU転送禁止の実機確認は後続 |
 | RV-P1-IT-034 | Body/Cloth/CP/Anchor/支持判定/取得済み法線/重力/Inspectorの設定切替 | 対象表示データだけを有効/無効にする。取得不能情報の補完やSolver再実行なし |
 
+#### 6.4.1 共有状態・表示連動テスト実装（RV-04-04-D）
+
+- [integration_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/display/integration_tests.rs) にIT-028～034を先行配置する。既存ViewerState、Stage参照、CP選択、DisplayUpdates、ExecutionControllerを実運用のGUI/Application操作経路で結合するテスト。初期正常結果は実共通execute_caseによって準備し、合成Debugによる正常描画データの代替はしない。初期設定には先行state fixtureを利用し、実結果で置換してからApplicationに渡す。初回自動Fit、幾何の詳細・GL・egui実ウィンドウは他テストの対象。
+- IT-028はBasic/GSR×全7 Stage、3D/2D Projection実提出データとInspectorのCase/Stage/選択キー・実CP座標・取得済み法線/離隔を照合する。IT-029は各Viewの実提出マーカーの論理pixel座標から一意の候補を選び、3Dクリック→2Dクリックで共通選択と両View/Inspectorの反映を確認する。クリック半径0.01はテスト用で製品初期値ではない。2DはProjectionモードを利用（幾何詳細は第7章）。3D遮蔽の数値判定・GPUの選択可否は実機へ引継ぐ。
+- IT-030はBasic/GSR各系統から同一Caseの実Worker再計算、次の旧Completed確定後・送信前のBeforeTerminalゲートで完全置換となる別Case要求を登録、旧Completed受信不採用、別Case採用を順に検査する。Application自身の実通知受信/採用を使用し、テストから直接結果採用しない。旧正常結果の入力Arc同一性、選択/Stage保持、別Caseの選択解除と各表示更新、実Execute ID列1,2,3を照合する。
+- IT-031は3D/2Dの片側非表示各1変種。Stage/選択/両領域サイズを複数回変更する実操作について非表示側の作業未開始、可視側/Inspector更新、再表示後最新Stage/CPに対応する実提出データを検査する。IT-032は両系統のカメラ、断面平面、選択＋Anchor表示設定、同一値再設定をApplication経由で行い、実際に開始されたUpdateTask集合と原本/固有状態を照合する。変更分類をテストから直接invalidateせず、Applicationが判定してDisplayUpdatesに接続する。
+- IT-033は両系統×異常座標NaN/+Inf/-Inf（6変種）。先行Workerのcase_failure境界から実正常結果をコピーして1座標に異常値を注入した型付きFailedを返す。実チャネル/GUI採用処理/診断保持と正常geometry・資源更新への不流入を検査する。異常値検出自体は先行UT-017～019/IT-009～012、捕捉panic等の分類はIT-021～023に対応する。本テストでは別CaseのFailedが来た場合に直前の正常採用結果を保持し、異常診断を別管理する暫定契約とする。直前の正常表示を失敗Caseの結果として見せないことと、診断の具体表示方法は後続WT/VTで確認する。異常原本はNaN payloadを含めビット一致を照合する。
+- IT-034は両系統×Body/Cloth/CP/Anchor/Support/Normal/Gravityの個別OFF/ON、Inspector非表示中Stage変更と再表示。実提出データの描画項目別要素数を比較し、他項目は独立保持する。3D全項目が存在する代表Finalを利用し、2Dは実取得項目のみ比較する。Bridgeで法線が生成されずInspectorも未取得のままとする。遮蔽CP表示を許可し、別項目の可視性による副次的遮蔽をこのテストの合格条件にしない。色・線幅・見やすさの決定ではない。
+
+暫定Application内部契約（製品公開APIの決定ではない）:
+
+- ViewerApplication::from_parts(ExecutionController, ViewerState) は明示的に正常結果を採用済みのヘッドレス利用境界。view() -> &ViewerState、set_stage/set_camera/set_section/set_panels、select_cp(CpKey) -> bool、click_3d/2d(logical_px: DVec2, radius_px: f64) -> Option<CpKey> は実GUI操作と共通経路。DisplayItem（Body/Cloth/Cp/Anchor/Support/Normal/Gravity/Inspector）、set_item_visible(item,bool)、set_show_occluded_cp(bool)は表示設定操作。Inspector表示はPanelState.inspector_visibleに反映し、非表示中のInspector更新は保留する。操作による実変更を判定し、各依存dirtyを設定する。同一設定再投入は更新なし。
+- enqueue_request(request,pairwise_facts)、dispatch_ready()、poll_worker() -> Result<Vec<NoticeEffect>, ...>、begin_shutdown()、join_worker() は所有する実ExecutionControllerを利用。poll_workerは正常/異常/不採用の実通知を受信し、先行accept_display_noticeと表示状態に適用した効果を返す。last_failure() -> Option<&WorkerFailure> は診断原本の参照。正常結果以外は正常geometry更新対象にしない。更新操作からの暗黙要求の有無は実Execute送信ログとdispatch_readyの空確認で検査する。正常終了・joinを実行する。
+- テスト専用 update_display_with_test_sink(&mut dyn FnMut(DisplayObservation)) -> Result<(), ...> は通常のApplication更新ディスパッチと同じCPU処理・キャッシュ経路を使い、GL/Painter等の外部提出のみを成功応答のテストsinkに置換する。DisplayObservation::TaskStarted(UpdateTask)は実処理開始の観測であり、予定タスク列の転記ではない。Frame3d(Frame3d)/Frame2d(Frame2d)/Inspector(InspectorFrame)は実際の提出直前のデータをテスト観測用に所有可能な形で返す。テストsink自身は計算・採用・描画派生を代替しない。実際のGPU更新・遮蔽判定・再描画タイミングは未検証。
+- Frame3d/Frame2dはcase,stage,selected: Option<CpKey>のうちcase/stageは対応するCaseDescriptor/Stage、selectedのみOption。cp_markersは提出対象の実CPマーカー列でkey/world_m/logical_pxを持ち、2Dはplane_m: DVec2も持つ。world_mは元CPのf64座標、logical_pxは表示/Picking共通座標、plane_mはf64断面平面座標。item_count(DisplayItem)は実提出された該当描画要素数であり設定値の0/1変換ではない。InspectorFrameはcase/stage/selectedとdetails（現在StageのOptionのCP表示情報）を持つ。描画要素の色、マーカー形状等は固定しない。観測用フレームのコピーを通常のViewer状態に常時重複保持する決定ではない。
+- 実Workerのゲート・終端待ちはmpscと30秒停止防止ガードを使用し、任意sleepや性能保証値を用いない。テストの表示更新は同期的な処理を前提とし、GPU/eguiへの実提出や異常表示品質はWT/VTに残す。
+
+RV-04-04先行コード28/53、Phase 1自動テスト86/117。Viewer crate/製品実装/mod.rs未作成、未接続・未コンパイル・未実行・カバレッジ未計測。次は第7.1節UT-053～058（カメラ・座標変換）。
+
 ## 7. 3Dカメラ・2D断面・幾何演算テスト（RV-03-06 計算系承認扱い）
 
 対象: RV-01-10/11/15/17/18、暫定設計第7～9章、RV-02-05/06/26～29。2026-12-30の利用者指示により、承認済み設計に沿う計算系テスト仕様は個別承認を省略する。計算結果の検証は省略しない。表示の観察性・操作感・近似精度の最終評価は実機の描画結果に基づく。
