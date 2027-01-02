@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-03-C（Worker通信IT-013～016先行作成済み、協調中断ITへ）
+現在工程: RV-04-03-D（協調中断IT-017～020先行作成済み、異常復旧ITへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -409,3 +409,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりIT-013～016を `reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs` に登録（コミット f0a42f7a7705feecb08cc39e5bb3ae160a7a8b32、blob 6150c5ceddf4e6b243d3dd02bd711413eebf7114）。暫定テスト仕様（blob 4065ca809c003fe79596afaa8b7ac1c131fca611）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行要求UT（blob 86d3a6bc3882e374b3685ec800f1e3d51694b6f4）、共通ケース実行IT（blob 29491743bfc33937e3270df41c9ecd1c426aca68）を参照。
 - IT-013は単一専用Workerの3要求逐次実行、終端送信済みGUI未受信時の送信禁止。IT-014はBasic/GSR同一チャネル・進捗/終端通知・Wake・実結果と直接呼出しの同値。IT-015はStrip確定実行境界の保留中の非ブロッキング受信・登録と通知Wake、空ポール時の追加Wakeなし。IT-016はR1保持と待機R2/R3→R4完全置換の実送信/実実行R1→R4のみを検査する。実行境界は既存任意コールバックを利用しSolver内部停止や偽のSolverは追加しない。mpsc同期待ち・30秒は停止防止ガードで性能要件ではない。
 - 暫定ExecutionController/通知payload/実操作観測契約をテスト仕様第5.2.1節へ追記（コミット 65a9e9b24ec94b5b292be9852afaef5cbbf8828a、blob b2c2ab4bbceb413b6b68b4119855603e70bca86e）。既存Workspace、Solver、CI、正式HLDocS文書化は未変更。RV-04-03先行テスト16/27、Phase 1自動テスト47/117。Viewer crate・機能実装・観測境界未作成、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測、Windows追加作業なし。次はRV-04-03-D（IT-017～020 協調中断・不成立・旧終端競合）。
+
+## RV-04-03-D 協調中断・旧終端競合テスト先行作成（2027-01-02）
+- 利用者OKによりIT-017～020を `reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs` に追記（コミット 0842948d2ea987a003eb7f1aad7c11187ce36a11、blob be462d12bccc734964b860a438ac9ac67d119c48）。暫定テスト仕様（blob b2c2ab4bbceb413b6b68b4119855603e70bca86e）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行Worker通信IT（blob 6150c5ceddf4e6b243d3dd02bd711413eebf7114）を参照。
+- IT-017 Basic 0/3 Strip境界2変種、IT-018 GSR単一1変種、IT-019 完全置換7条件個別否定×両系統14変種、IT-020 両系統×旧結果確定後送信前/送信済みGUI未受信/正規受信後の3競合順6変種、合計23変種。実行確定済みStripの完了、後続停止、Cancelled/Completed識別、終端受信後ののみ次送信、旧Completed不採用と独立保持要求採用を検証する。BeforeTerminal観測を追加しmpscで同期。実Solver内部は保留/変更せず、CaseCompleted以後のCancel無効と既存コールバック境界を維持する。
+- テスト用暫定契約を第5.2.2節に記録（コミット 3d8f15adfee70110996219a5d9877251fe32929e、blob 98d4bb07d50baa56b85234eee06d764439d2d1cf）。RV-04-03先行テスト20/27、Phase 1自動テスト51/117。Viewer crate・製品API・観測境界未実装、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-03-E（IT-021～023 Worker異常・復旧）、その後RV-04-03-F（IT-024～027 Worker終了）。
