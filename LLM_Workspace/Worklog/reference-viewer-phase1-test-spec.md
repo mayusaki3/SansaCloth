@@ -179,6 +179,15 @@ R1～Rnはテスト内の要求識別子。置換可能とは、後続要求が�
 - ReplacementFacts（Copy/Cloneを想定）には purpose_fully_replaced、result_fully_replaced、complete_input、depends_on_prior_result、requires_individual_execution、requires_result_retention、has_other_dependents の7真偽値を保持。前3項目がtrue、後4項目がfalseの場合のみ置換可能。pairwise_factsは既存候補と到着要求の組に対して読み取り専用の条件事実を返す内部境界（例: FnMut(&Request, &Request) -> ReplacementFacts）。テストでは明示した条件を渡すが、判定・FIFO除去・中断処理は製品側で行う。実運用は承認済みのPhase 1独立再計算の範囲で事実を構成し、汎用依存グラフや任意の公開置換制御APIを追加しない。R2/R3相互には置換成立せずR4だけが両者を完全置換する条件を表現できる。
 - 上記名称・境界はテスト記述用暫定決定。未接続・未コンパイル・未実行、カバレッジ未計測。次はUT-026～031（結果採用・終端・中断フラグ・終了）とIT-013～027。
 
+#### 5.1.2 結果採用・終端・終了テスト実装（RV-04-03-B）
+
+- [request_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/execution/request_tests.rs) にUT-026～031を追記。UT-026は置換後のCancelled/Completed×旧重複通知の到着位置2（4変種）と置換前正常受理の対照1件。未送信の後続Completedは無視する。UT-027は保持必須の同一/異Case 2変種。UT-028は異常終端2種と未知・待機・不一致Case・処理済み通知、置換済み要求のFailed保持の追加1経路。UT-029はIdle→Dispatched→Running→Idle、Progress、Stopping→Stopped。UT-030は要求ごとのArc<AtomicBool>分離と中断理由。UT-031は空、待機のみ、実行のみ、待機と実行、置換中断済み実行＋待機の5変種で終了を検査する。
+- 暫定内部契約: RequestManager.receive_notice(NoticeHeader) -> NoticeEffect。NoticeHeaderはStarted(id)、Progress(id)、Completed { request_id, case }、Cancelled(id)、Failed(id)、Stopped。NoticeEffectはStarted(id)、Progress(id)、AdoptCompleted { request_id, case }、DiscardedCompleted { request_id, case }、Cancelled { request_id, reason: Option<CancelReason> }、Failed(id)、Stopped、Ignored。idはu64、caseはCaseDescriptor。UTでは通知の識別・分類部分だけを投入し、Solverの正常結果を偽造しない。実Worker通知からこの識別部分を取得し、同じ受信経路で元の結果/失敗情報を対応する採用・失敗処理へ渡す。実payloadの所有・保持・通知経路はIT-013～027で検証する。Progressの詳細情報は従来どおりWorker通知本体に保持する。
+- active_id() -> Option<u64>、execution_state() -> ExecutionState（Idle/Dispatched/Running/Stopping/Stopped）。正しいStarted/Progressでactiveを解放せず、照合した終端受信後のみ解放する。未知・未送信・処理済みID、CompletedのCase不一致は正常採用せず、別要求のactiveを解放しない。置換済みの一致Completedは終端として解放するが採用しない。実行中の一致Failedは置換済みでも失敗分類を失わない。独立保持要求の一致Completedは後続IDに関わらず採用。通信断やWorker異常終了の処理はIT-023/027に引き継ぐ。
+- active_cancel_reason() -> Option<CancelReason>（Replacement/Shutdown）。GUI側が中断意図を保持し、Workerは要求専用Arc<AtomicBool>で協調中断。次要求にフラグ/理由を引き継がない。Cancelledの原因が未設定の場合はNoneとして正常結果にはしない。置換中断要求後に終了受付した場合は現在の中断意図をShutdownへ更新する（テスト記述用の具体化、置換済み結果の不採用状態は解除しない）。
+- begin_shutdown() -> ShutdownEffect（discarded_ids: Vec<u64>、cancel_running: Option<u64>、send_shutdown: bool）。受付停止、FIFO破棄、activeの終了用中断、Shutdown送信指示を返す。再呼出しでShutdown再送・破棄の二重化をしない。終了中の一致Completedは採用せず終端として処理し、StoppedまではStopping。終了後に新規受付・実行しない。実チャネル送信、Strip終了待ち、joinはIT-024～027に引き継ぐ。
+- enum/内部API名は暫定決定（比較に必要なDebug/PartialEqを想定）。RV-04-03の単体12件（UT-020～031）の先行コードを配置済み。Viewer crate、実行管理モジュール未作成、Workspace未変更、未接続・未コンパイル・未実行、カバレッジ未計測。次はIT-013～027。
+
 ### 5.2 Worker・GUI間通信および協調中断（結合）
 
 実行順序の検証にはテスト用同期点・チャネル・呼出記録等を利用し、任意のsleep時間やCPU速度に基づく成功判定を避ける。テストの停止防止用タイムアウトは性能要件とは区別する。Worker内の共通ケース実行APIは第4章の仕様を前提とする。通知名は仮称。
