@@ -81,6 +81,14 @@ Basicの現行exporterのUV重心補間、探索順、幾何法線と許容値�
 | RV-P1-UT-015 | GSRの各解析形状で端点・中央・傾斜部のSurfaceReferenceをQuery | 既存AnalyticFixtureSurfaceQueryと面位置・法線・離隔が一致。表示用メッシュの近似値をSolver Queryに流用しない |
 | RV-P1-UT-016 | Basic Queryへ誤ったDomainまたは該当三角形のないUVを直接渡す | 既存Query境界のassert/panic動作を維持し、架空の面位置等を返さない。通常の入力検証で排除できる不正はUT-010/IT-006で検証 |
 
+#### 4.1.1 テスト実装配置（RV-04-02-C）
+
+- [query_tests.rs](../../reference/crates/sansacloth-reference/src/validation/query_tests.rs) にUT-011, 012, 013, 014, 015, 016を先行配置する。既存Basic exporterおよびReference libを判定根拠とし、Solverを呼ばない。
+- UT-011: 頂点・辺・内部の7点を両頂点順で照合。UT-012: 共有辺・両端点を両格納順で照合。UT-013: 分母4値×2頂点順、重み3成分×3境界値を検査し、無効候補に続く有効三角形の採用も確認。UT-014: 法線正側・面上・負側を接線方向変位付きで照合。
+- UT-015: GSRの3解析形状についてu 9値、v 3値、符号付き離隔3値（243入力）を既存解析Queryと照合し、表示メッシュのコピーだけを移動させた場合についても同じ243入力を照合する。既存形状の恒等姿勢を使用。UT-016: Domain不一致とUV未被覆の2入力でpanicを確認する。
+- テスト記述時の暫定内部APIは `ResolvedExchangeSurfaceQuery::new(&ExchangeBodySurface)`（既存世界座標のメッシュを借用）および `prepare_analytic_query(&BodyInput)`（具体型の既存 `AnalyticFixtureSurfaceQuery` を返す）とする。直接Query境界では退化UV候補を含めて試験できること。共通SurfaceQueryの意味論、既存汎用Solverの型境界および許容値は変更しない。
+- テストの数値比較許容値1.0e-12は比較誤差用であり、UV採否閾値を変更するものではない。既存入力・snapshotは変更しない。validation/mod.rsへの接続と製品側APIは未作成、コンパイル・実行・カバレッジ計測は未実施。
+
 ### 4.2 共通ケース実行・結果集約
 
 コールバックのイベント名は設計上の仮称。実装名を固定しない。実行順序・回数は観測可能なテスト用記録機構を介して確認し、観測のために本番Solverアルゴリズムを変更しない。
