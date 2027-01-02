@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-04-B（CP選択・共有表示状態UT-039～048先行作成済み、Dirty Flag UTへ）
+現在工程: RV-04-04-C（Dirty Flag・更新状態UT-049～052先行作成済み、表示連動ITへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -434,3 +434,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりUT-039～048を `reference/crates/sansacloth-reference-viewer/src/display/selection_tests.rs` に登録（コミット ce21d7d6daff41ecc8ea96d3b63994bd81d8e9d9、blob 2107969a460697aa14bf411d269b71f90154665d）。暫定テスト仕様（blob af5849deac1ecbaa6f404d3fe6fb8d6b0156e3a6）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、前工程Stage合成fixtureを参照。stage_tests.rsはfixtureのテスト内共有用可視性のみ変更（コミット ce9e645e5ae8d933ec7607da0233a1df44524f8c、blob 6990510f720367cc2578e732da83e6b5c3591a31）。
 - Case＋Stable IDの単一選択、全Stage/同一Case再計算/固有状態変更時の保持、別Case/CP消失時の解除、実CP・投影CP以外の除外、論理pixel距離半径内（境界含む）と3D深度/Stable IDによる順位、2D深度なし、表示可否・遮蔽設定連動、断面外選択保持、3D/2D/同時表示の領域・Inspector/設定切替時の原本/状態保持を検査。選択半径5はテスト用、実値・視認性・遮蔽手法・描画操作は後続評価。断面候補は合成入力、実断面演算なし。
 - 暫定内部境界を第6.2.1節へ記録（コミット d788040df16c7a1ab7ab6039dd602c268bae763d、blob 447a2733661cc1e5e93f031b011c40b46be63496）。RV-04-04先行テスト17/53、Phase 1自動テスト75/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-C（Dirty Flag・更新状態UT-049～052）。
+
+## RV-04-04-C Dirty Flag・更新状態テスト先行作成（2027-01-02）
+- 利用者OKによりUT-049～052を `reference/crates/sansacloth-reference-viewer/src/display/dirty_tests.rs` に登録（コミット d58e5d27bcccad901bac39b4e631ac2257aa251b、blob c7282147100e081bd1e9b227013acd8fea04b21e）。暫定テスト仕様（blob 447a2733661cc1e5e93f031b011c40b46be63496）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、Stage/CP先行テストを参照。selection_tests.rsのViewerState fixtureのテスト内共有可視性のみ変更（コミット d55ffb7dd95e562274240a49edbc6d27d1f50665、blob 11a2389cc531ccf28520de3e5dfd734e12009436）。
+- 状態変更15種の独立依存集合と複合変更、初期全14タスクの成功/失敗/依存先待ち、非表示中の更新保留・最新共有状態と再表示時の重複なし更新、GUIフレーム要求と3D描画およびRequest IDの独立性を検査。Body/Cloth/Overlay・描画資源データ・対象ストレージ/描画を暫定分離する。変更分類は上流入力事実、更新結果は単体の成功/失敗入力であり実GL・実描画・実Solver再実行経路の観測は後続IT/WT。旧snapshotの再生キューや非同期Revisionは追加しない。
+- 暫定内部境界を第6.3.1節に記録（コミット 107cb36afd0feeaf90d81b4fb991e8fa46c27363、blob 6a5b92cf9f1ee6c29372ce8242c93edb9e9b4345）。RV-04-04先行テスト21/53、Phase 1自動テスト79/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-D（共有状態・表示連動IT-028～034）。
