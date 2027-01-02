@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-02-A（ケース識別テスト先行作成済み、入力生成テストへ）
+現在工程: RV-04-02-B（入力生成・検証テスト先行作成済み、Queryテストへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -368,3 +368,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 承認済み暫定テスト仕様第3章、第4章、暫定設計第2～5章、既存FixtureExchange（blob ae0517031c9858a891281d0087af055411545bc5）、Full Stage（blob 6986f0bd23beaff3ff426fa42939621bfa816053）/Integrated（blob d56a2c6ddfee2b139053e1c8c316f1408c4b490a）生成コードを参照。計算系は利用者指示に従い個別承認なしで進行。
 - `reference/crates/sansacloth-reference/src/validation/identity_tests.rs` にUT-001～003の実コードを登録（コミット eda4ba638bfaef6b6f620d2948b3a0a0547c6590、blob 5cfb93a6ee3a9afdf8bb175eb8adc9d28bf9c2ad）。独立条件表から全30/36件の構造化識別と既存ID、GSR両形式、重複なしを確認するテスト。テスト仕様第3.1節に配置と暫定API契約を追記（コミット f23134bbc1a957e2bf7c5bc8315d3d2bf91b2a06、blob 2cf368a9f1854ad4c820c76fa9f2b178a495c0e2）。暫定の型/関数名はテストを記述するための決定、承認済み意味論は変更なし。
 - validation/mod.rsと製品APIの宣言未作成のため当該ファイルは未接続・未コンパイル・未実行、PASSではない。テスト仕様130件うち先行コード3/117自動テスト、実機/目視13件は別。次はUT-004～010入力生成/検証、その後UT-011～019、IT-001～012。既存Solver・CI・正式HLDocS文書化は未変更。
+
+## RV-04-02-B 入力生成・検証テスト先行作成（2027-01-02）
+- 利用者OKおよび計算系承認済み方針により、UT-004～010を `reference/crates/sansacloth-reference/src/validation/input_tests.rs` に登録（最新コミット 296b5c732337a82e221f33c84a05126f91733c01、blob 743f9b70b0f457f1ae677fe678f2946d2dcb598d）。既存FixtureExchange（blob ae0517031c9858a891281d0087af055411545bc5）、Basic exporter（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）、Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、GSR Full Stage（blob 6986f0bd23beaff3ff426fa42939621bfa816053）、core SurfaceReference（blob f038b62d525dba874b1c6b71520f128d1aeb38eb）を参照。Basic30×147 CP、GSR36×9 CP、個別/統一入力同値、全66ケース再生成/ケース識別/原本不変、Basic/GSR入力コピーの不正55変種（座標範囲外・非有限・Domain不一致・重複ID・配列長不整合）を対象とする。既存Solverを呼ばず既存snapshotを書き換えない。
+- 暫定テスト仕様第3.2節にRust境界、入力のArc共有、Body/Strip/CP構造、エラーの分類と対象、計測/未実行境界を記録（コミット 7c0e09627292613749170d293b4e3195d26df285、blob e3825cbdf76ca44c86d5d1f04c04a49ed5b728b6）。Body meshは既存の世界座標と照合し二重姿勢適用なし。GSR表示メッシュ分割は未確定。型/関数/エラー名はテスト記述用の暫定決定、承認済み意味論は維持。UT-010のSolver未実行確認はIT-006。
+- RV-04-02先行テストコード10/31（UT-001～010）、全自動テスト10/117。validation/mod.rs/製品APIは未作成、未接続・未コンパイル・未実行、合格件数0。次はRV-04-02-C Query UT-011～016、その後有限値検査UT-017～019と共通実行IT-001～012。既存コード・CI・正式HLDocS文書化は未変更、Windowsの追加ビルドは未実施。
