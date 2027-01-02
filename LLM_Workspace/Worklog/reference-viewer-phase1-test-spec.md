@@ -334,6 +334,23 @@ RV-04-04先行コード17/53、Phase 1自動テスト75/117。Viewer crate/製�
 | RV-P1-UT-051 | 片側パネル非表示中にSolver結果/Stage/設定を複数回変更し再表示 | 非表示側の表示専用処理は停止または保留。共通状態と必要な検証処理は継続。再表示時は最新状態で更新し、過去の表示状態を復元しない |
 | RV-P1-UT-052 | GUIの再描画要求、3D描画更新、Request ID変更を個別に観測 | GUIフレーム更新と3D描画更新を区別し、Request IDとDirty Flagを混同しない。必要な更新のみ行う |
 
+#### 6.3.1 Dirty Flag・更新状態テスト実装（RV-04-04-C）
+
+- [dirty_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/display/dirty_tests.rs) にUT-049～052を先行配置。[selection_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/display/selection_tests.rs) のViewerStateテストfixtureをpub(super)に変更し、display内テストで共用する。既存UTの判定・製品コードは変更しない。
+- UT-049は状態変更15種類と複数変更の合成について、独立した期待タスク集合との一致、同じ変更の重複解消、成功後に不要処理が残らないことを検査。新規結果のBody変更有無、Stage、カメラ、断面平面/モード/2D表示位置、選択、表示設定、3D/2D領域サイズを区別する。各変更は上流で判定済みの変更事実を入力とし、Body同一性判定・実イベント配線は後続ITで確認する。
+- UT-050は新規キャッシュの全更新から正常なclean状態を作り、変化なし、未着手/依存処理未完了の完了拒否、全14タスクそれぞれの失敗・再試行・成功、依存先未実行と成功フラグのみ解除を検査する。カメラ変更後の3D描画失敗では形状・GPU資源・ターゲットストレージ再生成なし。実GL異常の試験ではなく、更新完了判定の単体試験。
+- UT-051は3D/2Dの各片側を非表示、非表示中サイズ変更、Basic/GSRを交互に採用しStage/選択/設定を複数変更する。共通ViewerStateの結果・Stage・選択を進め、可視側・Inspectorの更新を継続しながら非表示側のdirtyを保持する。再表示で保留タスクの各種を1回ずつ処理可能とし、最後に採用された座標/選択が共通状態にあることを確認する。dirtyは過去snapshotのFIFOではない。clean状態の非表示/再表示ではキャッシュを保持しGUI更新のみとする（サイズ/資源の別変更があれば別途更新）。実派生データ生成と描画ディスパッチで最新結果を参照することはIT-031で検証する。
+- UT-052はRequest ID変更単独（追加dirtyなし）、Worker進捗/GUI再描画要求（GUIのみ）、カメラ変更（3D描画＋GUI）、Stageのdirty中に進捗/Request IDが変化する場合を照合する。GUIフレーム要求の処理と3D描画成功は別々に管理し、一方の完了で他方を解除しない。実Wake/GUIフレームタイミング・GLはIT/WTに引き継ぐ。
+
+暫定内部境界（テストの具体化であり公開APIの決定ではない）:
+
+- DisplayUpdates::new()は3D/2D双方可視・初期キャッシュ未生成の状態から開始。UpdateTaskはBody3d/Cloth3d/Overlay3d（世界座標の派生データ）、BodyResources3d/ClothResources3d/OverlayResources3d（対応描画資源データの更新。新規GPUオブジェクト割当を常に要求しない）、Target3d（ターゲットストレージ更新。再登録は意味しない）、Render3d、Body2d/Cloth2d/Overlay2d、DrawData2d（画面用派生データの更新。egui Painterの毎フレーム描画命令発行とは区別）、Inspector、GuiFrame（GUIフレーム要求処理）を暫定粒度とする。
+- invalidate(DisplayChange)は変更事実を受け、pending_tasks()/ready_tasks() -> Vec<UpdateTask>は重複なしの集合として観測する。独立タスクの順は指定しない。readyは可視性と未完了依存タスクを考慮し、3D資源は対応派生データ、Render3dは全3D資源更新とTarget3d、DrawData2dは2D派生データの必要更新完了後に可能。既に有効なキャッシュは再生成せず利用する。finish(task, success: bool) -> boolはreadyタスクの完了記録を受理したかを示し、成功時のみそのタスクのフラグを解除、失敗時は保持、clean/非表示/依存先待ちのタスクの完了を拒否する。実処理/GUI再起床/GLエラー回復の仕組みそのものではない。synchronousなPhase 1を前提とし非同期Revisionの導入は行わない。
+- DisplayChangeはResultAdopted { body_changed: bool }、StageChanged、CameraChanged、SectionPlaneChanged、SectionModeChanged、SectionViewportChanged、SelectionChanged、OverlaySettingsChanged、BodyVisibilityChanged、Style3dChanged、Style2dChanged、Viewport3dChanged、Viewport2dChanged、Unchanged、RequestIdChanged、WorkerProgress、GuiRepaintRequested。DisplayPaneはThreeD/TwoD、set_visible(pane, bool)は可視性を変更した場合GUIのみ追加し、隠した側のpendingを消さない。再表示時も最新状態の必要更新を利用する。変更/タスク/Paneの列挙型はCopy/Debug/PartialEq/Eqを想定。
+- 依存関係の具体化: 結果採用はCloth/Overlay/Inspectorを両パネルで更新し、Body変更事実がある場合のみBody派生データ/資源も更新する。StageはBody不変。カメラは3D描画、断面平面（3D平面表示有効を前提）は3D Overlayと2D Body/Cloth/Overlay、断面モードは2D派生データ、2D Pan/ズームは画面用DrawData2d。選択は両OverlayとInspector、Overlay設定は両Overlay、Body可視性と描画styleはキャッシュが有効な場合の描画/画面用データ更新。3D領域サイズはTarget3dと描画、2D領域サイズはDrawData2d。いずれも必要な後段更新とGUIフレーム要求を含む。実際の可視項目・資源寿命に応じて内部粒度/依存分岐を後続実装で検証する。選択・カメラ・表示状態はSolver入力の変更ではなく、DisplayUpdatesにSolver要求を含めない。製品操作経路からの再実行禁止はIT-032等で確認する。
+
+RV-04-04先行コード21/53、Phase 1自動テスト79/117。Viewer crate/製品実装/mod.rs未作成、未接続・未コンパイル・未実行・カバレッジ未計測。次はIT-028～034（共有状態・表示連動）。
+
 ### 6.4 共有状態・表示連動（結合）
 
 実機描画前に状態・表示派生データ・操作イベント間の対応を検証する。GPUへの最終転送と表示の見た目は後続WT/VTで確認する。
