@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-04-C（Dirty Flag・更新状態UT-049～052先行作成済み、表示連動ITへ）
+現在工程: RV-04-04-D（共有状態・表示連動IT-028～034先行作成済み、カメラUTへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -439,3 +439,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりUT-049～052を `reference/crates/sansacloth-reference-viewer/src/display/dirty_tests.rs` に登録（コミット d58e5d27bcccad901bac39b4e631ac2257aa251b、blob c7282147100e081bd1e9b227013acd8fea04b21e）。暫定テスト仕様（blob 447a2733661cc1e5e93f031b011c40b46be63496）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、Stage/CP先行テストを参照。selection_tests.rsのViewerState fixtureのテスト内共有可視性のみ変更（コミット d55ffb7dd95e562274240a49edbc6d27d1f50665、blob 11a2389cc531ccf28520de3e5dfd734e12009436）。
 - 状態変更15種の独立依存集合と複合変更、初期全14タスクの成功/失敗/依存先待ち、非表示中の更新保留・最新共有状態と再表示時の重複なし更新、GUIフレーム要求と3D描画およびRequest IDの独立性を検査。Body/Cloth/Overlay・描画資源データ・対象ストレージ/描画を暫定分離する。変更分類は上流入力事実、更新結果は単体の成功/失敗入力であり実GL・実描画・実Solver再実行経路の観測は後続IT/WT。旧snapshotの再生キューや非同期Revisionは追加しない。
 - 暫定内部境界を第6.3.1節に記録（コミット 107cb36afd0feeaf90d81b4fb991e8fa46c27363、blob 6a5b92cf9f1ee6c29372ce8242c93edb9e9b4345）。RV-04-04先行テスト21/53、Phase 1自動テスト79/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-D（共有状態・表示連動IT-028～034）。
+
+## RV-04-04-D 共有状態・表示連動テスト先行作成（2027-01-02）
+- 利用者OKによりIT-028～034を `reference/crates/sansacloth-reference-viewer/src/display/integration_tests.rs` に登録（コミット 05cb2d73af2c9f5c077e47e8cf5e1c294c947046、blob 2c2663767599efedbff315065ed0d0bfdb3d9dab）。暫定テスト仕様（blob 6a5b92cf9f1ee6c29372ce8242c93edb9e9b4345）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行Stage/CP/Dirty Flag/Workerテストを参照。
+- 実共通ケース結果と実Worker/GUI採用経路、Applicationの表示操作と実更新処理、3D/2D Projection/Inspectorの提出直前payloadを観測する結合テスト。全Stage連動、実マーカークリック、同一Case再計算・旧Completed不採用・別Case採用、非表示中更新保留、個別依存更新、異常診断保持と正常描画経路からの除外、表示項目の独立ON/OFF・未取得値を検査する。別CaseのFailedは直前正常採用結果と診断を分離する暫定契約。外部GL/Painter提出のみテストsinkに代替予定、CPU派生や結果採用は模擬しない。実Worker/実GLは現時点で未実行。
+- 暫定Application/観測境界を第6.4.1節へ記録（コミット 17cd7fe0ac1256508316e9591bf5524e04d81082、blob c2ae60609a8056b60df18a23d5dfd23874ba37b8）。RV-04-04先行テスト28/53、Phase 1自動テスト86/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-E（カメラ・座標変換UT-053～058）。
