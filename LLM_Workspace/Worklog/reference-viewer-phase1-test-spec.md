@@ -305,6 +305,24 @@ CP識別はCase識別＋Stable IDとし、表示用点に新たなStable IDを�
 
 遮蔽の確認案は「描画上のCP表示可否と選択可否を一致させる」ことに限定する。Bodyの透過率の数値、深度許容差、CPU遮蔽判定の具体方式は先行固定しない。選択済みCPの状態保持と新しいクリックの候補判定は別扱いとする。GPU Picking/空間インデックスの先行導入は行わない。
 
+#### 6.2.1 CP選択・共有表示状態テスト実装（RV-04-04-B）
+
+- [selection_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/display/selection_tests.rs) にUT-039～048を先行配置する。[stage_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/display/stage_tests.rs) の合成Debug fixtureをpub(super)として同じdisplay配下のテストのみで共用。既存UTの内容・製品コードは変更しない。
+- UT-039はBasic複数Strip/CPの選択を順次切替し単一選択と現在の所属・順序を照合。UT-040は全7 Stage、カメラ/断面/パネル変更後の選択保持、同一Caseで選択Stable IDの所属Strip/Strip Orderを入れ替えた合成再計算結果による選択保持と最新座標/離隔を検査する。ID移動は識別キーの検証用であり、Solver topology変更をPhase 1の機能として追加しない。UT-041はBasic/GSR各系統でGravity条件変更により同じ数値IDを持つ別Caseへ変更する場合と、同一Caseで選択IDが対応配列から消失する場合の選択解除、旧キー再選択拒否を確認する。
+- UT-042は実CP/実CP投影点のみ選択候補とし、補間・Cloth断面交点・Body断面点を選択不可とする。非CP候補が画面上でより近い場合も実CPを選択。UT-043は論理ピクセルで距離0、半径内、半径境界（3-4-5、反対符号）、半径外、空集合、半径0、最短距離優先を3D/2Dで検査。境界は距離<=r（包含）と暫定具体化する。テスト半径5は境界確認用で初期値ではない。
+- UT-044は等距離の3候補について深度（正のカメラ空間距離、小さいほど手前）を入れ替え、深度も等しい場合は昇順Stable IDで決める。各3候補の全6格納順を確認する。UT-045は同様の2D等距離候補の全6格納順を照合し、3D深度を持たずStable IDで決定する。ここでは厳密に等しい入力による優先順位を確認し、実描画時の深度誤差許容値は固定しない。
+- UT-046は可視/遮蔽/非表示の候補とCP表示ON/OFF・遮蔽CP表示ON/OFFの全4組、格納順2種、同順位の非表示候補、別Caseの候補を確認。CPマーカー表示とPickingの可否を共通の可視判定から導く。遮蔽状態は描画側の観測事実を入力するもので、遮蔽検出の手法・透過率・GPU Pickingを先行追加しない。2Dでも可視判定境界を検査するが3Dの深度や遮蔽判定を2Dへ導入する決定ではない。
+- UT-047はBasic/GSRについてSectionの実CP候補が存在/不在/再出現する場合とCP表示OFFを検査する。断面外に選択マーカーを仮造せず、共通選択とInspector情報は保持する。候補集合は入力fixtureとして与え、実断面演算はUT-065～072およびIT-038に引き継ぐ。UT-048は両系統×3表示モード×2領域サイズ×Inspector/設定の各独立ON/OFF（48組）で共通Stage、単一選択、入力Arc、全Debug/CP対応を保持し、3Dカメラ状態と2D断面状態の独立性を確認する。実画面操作・選択連動はIT-028～034/WT-005で確認する。
+
+暫定内部境界（テスト記述用。製品公開API追加の決定ではない）:
+
+- `CpKey { case: CaseDescriptor, stable_id: u64 }` はCopy/Debug/PartialEq/Eq。ViewerStateは正常採用済みValidationCaseResult、共通Stage、Option<CpKey>、固有CameraState/SectionState/PanelStateを所有する。明示設定済みの状態を構築する `new(result, camera, section, panels)` は初回自動Fit後の状態を検査するための内部境界（初回自動Fit自身はUT-057）。`current_result()` は読み取り専用参照、`selected()` はOption<CpKey>、`select(CpKey) -> bool` は所属Case/実CP存在の検証による選択可否。selected_details()は前節inspect_point()と同じ現在StageのCP表示情報を返す。adopt_result(ValidationCaseResult)は同一Caseかつ実CPが存在する場合に選択維持、別Case/CP消失では解除。Stage/各固有状態のset/get境界を分離し、表示状態の設定でSolverを実行しない。
+- CameraStateはeye_m/target_m/up: DVec3、projection（Perspective/Orthographic）、vertical_fov_rad、orthographic_height_m: f64。SectionStateはorigin_m/normal/u/v: DVec3、mode（Section/Projection/Combined）、pan_m: DVec2、metres_per_logical_pixel: f64。PanelStateはmode（ThreeD/TwoD/Both）、size_3d_px/size_2d_px: DVec2、inspector_visible/settings_visible: bool。比較可能な状態とする。明示テスト値を使い既定カメラ・表示寸法・ズーム範囲は固定しない。幾何演算・入力操作は後続第7章で具体化する。
+- PickSourceはActualCp(CpKey)/ProjectedCp(CpKey)/Interpolated/ClothIntersection/BodySectionPoint。派生交点にはCPキーが存在しない。PickCandidate3dはsource、logical_px: DVec2、depth_m: f64、visibility、PickCandidate2dはsource、logical_px、visibility（深度なし）。CpVisibility（Visible/Occluded/Hidden）とPickVisibility（show_cp/show_occluded_cp: bool）を用いる。cp_marker_visible(visibility, settings)はHiddenを常に除外、Visibleをshow_cp、Occludedをshow_cp AND show_occluded_cpで決定する。PickSource及び候補/設定はCopy/Debug/PartialEqを想定する。
+- pick_3d(case, cursor_px: DVec2, radius_px: f64, &[PickCandidate3d], settings) / pick_2d（2D候補型） -> Option<CpKey>。現Caseに所属する選択可能なCPのみから半径内の最短距離、3Dの等距離では小さいdepth_m、同順位では昇順Stable IDで決める。2Dは深度なし。投影と論理pixel位置の生成・実際の遮蔽は上流で行う。selected_marker_2d(&ViewerState, &[PickCandidate2d], settings) -> Option<DVec2> は現在の選択キーに対応する可視実CP/投影CPが候補集合にある場合のみ画面マーカーを返す。複数候補で同一CPが表示される場合の描画は後続Combined検証で扱う。本項では選択キーを消さない。
+
+RV-04-04先行コード17/53、Phase 1自動テスト75/117。Viewer crate/製品実装/mod.rs未作成、未接続・未コンパイル・未実行・カバレッジ未計測。次はUT-049～052（Dirty Flag・更新状態）。
+
 ### 6.3 Dirty Flag・更新状態（単体）
 
 依存する処理のみを更新する既定方針に基づく。フラグ名・粒度・実際の描画資源更新方式は実装前の具体化対象とする。
