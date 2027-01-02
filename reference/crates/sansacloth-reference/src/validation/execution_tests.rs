@@ -458,7 +458,7 @@ fn assert_nonfinite_stop(case: &CaseDescriptor, target: u64, fault: ResultFault)
     let mut returned = Vec::new();
     let mut injected_bits = None;
     let mut after_solve = |id: u64, debug: &mut crate::ReferenceSurfaceSolverDebug| {
-        assert_eq!(debug, &baseline.strips[id as usize].debug, "unmodified Solver output");
+        assert_eq!(&*debug, &baseline.strips[id as usize].debug, "unmodified Solver output");
         returned.push(id);
         if id == target {
             fault.inject(debug, cp);
@@ -568,7 +568,7 @@ fn rv_p1_it_012_solver_panic_does_not_fabricate_debug() {
             if id == target {
                 // Existing solve_with_debug asserts length equality before
                 // producing any Debug. Do not panic in the test hook itself.
-                input.surface_references.pop();
+                let _ = input.surface_references.pop();
             }
         };
         let mut after_solve = |id: u64, _debug: &mut crate::ReferenceSurfaceSolverDebug| {
@@ -585,9 +585,6 @@ fn rv_p1_it_012_solver_panic_does_not_fabricate_debug() {
                 after_solve: Some(&mut after_solve), ..Default::default()
             })
         }));
-        // Dropping closures makes their exclusive borrows end explicitly.
-        drop(before_solve);
-        drop(after_solve);
         let payload = caught.expect_err("Solver panic must propagate to outer Worker boundary");
         let message = payload.downcast_ref::<String>().map(String::as_str)
             .or_else(|| payload.downcast_ref::<&'static str>().copied())
