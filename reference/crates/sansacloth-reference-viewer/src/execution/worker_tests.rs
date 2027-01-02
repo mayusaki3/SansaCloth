@@ -15,14 +15,15 @@ use sansacloth_reference::{
     GravitySupportLayout,
     validation::{
         BasicCaseDescriptor, CaseDescriptor, CaseExecutionOutcome, ConformityCase, GravityCase,
-        Gsr007lCaseDescriptor, GsrFixtureKind, ValidationCaseResult, execute_case,
+        ExecutionFailure, ExecutionFailureKind, InputErrorKind, NonFiniteDiagnostic, NonFiniteStage,
+        Gsr007lCaseDescriptor, GsrFixtureKind, ValidationCaseResult, execute_case, generate_input, validate_input,
     },
 };
 use sansacloth_fixture::exchange::BasicExchangeScenario;
 
 use super::{
     CommandObservation, ExecutionController, ExecutionTestHooks, NoticeEffect, ProgressInfo,
-    ReceivedNotice, ReplacementFacts, Request, WorkerNotification, WorkerTestEvent,
+    ReceivedNotice, ReplacementFacts, Request, TransportError, WorkerFailure, WorkerNotification, WorkerTestEvent,
 };
 
 const GUARD: Duration = Duration::from_secs(30);
@@ -89,6 +90,73 @@ impl Gate {
     }
 }
 
+/// Test-only failure modes at the Worker transport boundary. Case errors
+/// exercise propagation of typed failure payloads, not the reference
+/// crate's already separately specified fault detection (IT-006–012).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fault {
+    InputGeneration,
+    InputValidation,
+    QueryPreparation,
+    StripExecution,
+    NonFiniteResult,
+    RequestPanic,
+    WorkerExit,
+}
+
+/// Builds an owned diagnostic fixture using existing input/output structures.
+/// In the nonfinite case the baseline Debug is obtained from a real case
+/// execution, copied, and perturbed only for the transport test.
+fn failure_fixture(case: CaseDescriptor, fault: Fault) -> ExecutionFailure {
+    let mut failure = ExecutionFailure {
+        kind: match fault {
+            Fault::InputGeneration => ExecutionFailureKind::InputGeneration,
+            Fault::InputValidation => ExecutionFailureKind::InputValidation,
+            Fault::QueryPreparation => ExecutionFailureKind::QueryPreparation,
+            Fault::StripExecution => ExecutionFailureKind::StripExecution,
+            Fault::NonFiniteResult => ExecutionFailureKind::NonFiniteResult,
+            _ => unreachable!("not a typed case failure"),
+        },
+        case,
+        strip_id: None,
+        input_error: None,
+        nonfinite: None,
+        abnormal_strip: None,
+    };
+    match fault {
+        Fault::InputGeneration | Fault::InputValidation => {
+            let original = generate_input(&case).expect("valid fixture input");
+            let mut invalid = original.as_ref().clone();
+            invalid.strips[0].solver_input.surface_references[0].u = f64::NAN;
+            let error = validate_input(&invalid).expect_err("invalid reference");
+            assert_eq!(error.kind, InputErrorKind::InvalidSurfaceReference);
+            failure.strip_id = error.strip_id;
+            failure.input_error = Some(error);
+        }
+        Fault::QueryPreparation => {}
+        Fault::StripExecution => failure.strip_id = Some(0),
+        Fault::NonFiniteResult => {
+            let CaseExecutionOutcome::Completed(mut baseline) = execute_case(&case, None) else {
+                panic!("valid baseline");
+            };
+            let mut strip = baseline.strips.remove(0);
+            let index = strip.points.len() / 2;
+            strip.debug.final_result.separation_m[index] = f64::from_bits(0x7ff8_0000_0000_0042);
+            strip.debug.initial_positions_m[0].x = -0.0;
+            failure.strip_id = Some(strip.strip_id);
+            failure.nonfinite = Some(NonFiniteDiagnostic {
+                stage: NonFiniteStage::Final,
+                strip_id: strip.strip_id,
+                stable_id: strip.points[index].stable_id,
+                field: "separation_m".into(),
+            });
+            failure.abnormal_strip = Some(strip.into());
+        }
+        _ => unreachable!(),
+    }
+    failure
+}
+
 /// Transport probe with a single optional test-only gate.
 struct Harness {
     controller: ExecutionController,
@@ -108,6 +176,12 @@ impl Harness {
 
     /// Starts the same real Worker with a selected operation-boundary gate.
     fn spawn_at(gate: Option<Gate>) -> Self {
+        Self::spawn_with_fault(gate, None)
+    }
+
+    /// Adds a fault confined to request 1; subsequent requests use the real
+    /// case execution path. No test hook creates a successful case outcome.
+    fn spawn_with_fault(gate: Option<Gate>, fault: Option<Fault>) -> Self {
         let trace = Arc::new(Mutex::new(Vec::new()));
         let (event_tx, event_rx) = mpsc::channel();
         let (wake_tx, wake_rx) = mpsc::channel();
@@ -127,6 +201,24 @@ impl Harness {
                         Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => {},
                         Err(mpsc::RecvTimeoutError::Timeout) => panic!("test gate timed out"),
                     }
+                }
+                // The first panic is inside the request's catch_unwind;
+                // the second is after it, during the real thread send path.
+                if fault == Some(Fault::RequestPanic) && matches!(event,
+                    WorkerTestEvent::BeforeStrip { request_id: 1, strip_id: 0 }) {
+                    panic!("RV-P1-IT-022 request-local panic");
+                }
+                if fault == Some(Fault::WorkerExit) && matches!(event,
+                    WorkerTestEvent::BeforeTerminal { request_id: 1 }) {
+                    panic!("RV-P1-IT-023 worker transport panic");
+                }
+            })),
+            case_failure: Some(Box::new(move |request: &Request| {
+                match fault {
+                    Some(f @ (Fault::InputGeneration | Fault::InputValidation |
+                        Fault::QueryPreparation | Fault::StripExecution | Fault::NonFiniteResult))
+                        if request.id == 1 => Some(failure_fixture(request.case, f)),
+                    _ => None,
                 }
             })),
             command_sent: Some(Box::new(move |command| {
@@ -576,5 +668,214 @@ fn rv_p1_it_020_terminal_race_cannot_overwrite_replacement() {
             assert_strip_prefix(&trace, 1, if basic { 7 } else { 1 });
             assert_strip_prefix(&trace, 2, if basic { 1 } else { 7 });
         }
+    }
+}
+
+/// Compares the entire returned abnormal Debug without floating-point equality
+/// on NaN. Array boundaries, Support and SurfaceReference IDs are preserved.
+fn assert_debug_original(a: &sansacloth_reference::ReferenceSurfaceSolverDebug,
+    b: &sansacloth_reference::ReferenceSurfaceSolverDebug) {
+    let av = [&a.initial_positions_m, &a.bridge_positions_m, &a.gravity_positions_m,
+        &a.conformity_positions_m, &a.collision_positions_m, &a.final_result.positions_m,
+        &a.final_result.surface_positions_m, &a.final_result.surface_normals];
+    let bv = [&b.initial_positions_m, &b.bridge_positions_m, &b.gravity_positions_m,
+        &b.conformity_positions_m, &b.collision_positions_m, &b.final_result.positions_m,
+        &b.final_result.surface_positions_m, &b.final_result.surface_normals];
+    for (x, y) in av.into_iter().zip(bv) {
+        assert_eq!(x.len(), y.len());
+        for (p, q) in x.iter().zip(y) {
+            assert_eq!(p.to_array().map(f64::to_bits), q.to_array().map(f64::to_bits));
+        }
+    }
+    assert_eq!(a.support, b.support);
+    assert_eq!(a.final_result.support, b.final_result.support);
+    let refs = |d: &sansacloth_reference::ReferenceSurfaceSolverDebug| {
+        d.final_result.surface_references.iter()
+            .map(|r| (r.domain_id, r.u.to_bits(), r.v.to_bits())).collect::<Vec<_>>()
+    };
+    assert_eq!(refs(a), refs(b));
+    assert_eq!(
+        a.final_result.separation_m.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+        b.final_result.separation_m.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+}
+
+/// Requires one real Failed notification and preserves its typed payload.
+fn failed(notices: &[ReceivedNotice], id: u64) -> &WorkerFailure {
+    let terminals: Vec<_> = notices.iter().filter(|n| is_terminal(&n.notification, id)).collect();
+    assert_eq!(terminals.len(), 1);
+    assert_eq!(terminals[0].effect, NoticeEffect::Failed(id));
+    let WorkerNotification::Failed { failure, .. } = &terminals[0].notification else {
+        panic!("expected Failed, not success or cancellation");
+    };
+    failure
+}
+
+/// Checks the entire case-failure identity and optional diagnostic original.
+fn assert_failure_payload(actual: &ExecutionFailure, expected: &ExecutionFailure) {
+    assert_eq!(actual.kind, expected.kind);
+    assert_eq!(actual.case, expected.case);
+    assert_eq!(actual.strip_id, expected.strip_id);
+    match (&actual.input_error, &expected.input_error) {
+        (Some(a), Some(b)) => {
+            assert_eq!(a.kind, b.kind);
+            assert_eq!(a.case, b.case);
+            assert_eq!(a.strip_id, b.strip_id);
+            assert_eq!(a.stable_id, b.stable_id);
+        }
+        (None, None) => {}
+        _ => panic!("input error payload lost or invented"),
+    }
+    match (&actual.nonfinite, &expected.nonfinite) {
+        (Some(a), Some(b)) => {
+            assert_eq!(a.stage, b.stage);
+            assert_eq!(a.strip_id, b.strip_id);
+            assert_eq!(a.stable_id, b.stable_id);
+            assert_eq!(a.field, b.field);
+        }
+        (None, None) => {}
+        _ => panic!("nonfinite diagnostic lost or invented"),
+    }
+    match (&actual.abnormal_strip, &expected.abnormal_strip) {
+        (Some(a), Some(b)) => {
+            assert_eq!(a.strip_id, b.strip_id);
+            assert_eq!(a.points, b.points);
+            assert_debug_original(&a.debug, &b.debug);
+        }
+        (None, None) => {}
+        _ => panic!("abnormal Strip lost or invented"),
+    }
+}
+
+/// RV-P1-IT-021: Every ordinary abnormal terminal preserves classification,
+/// identity and payload. The next valid request executes on the same Worker,
+/// and no failed request is silently repeated.
+#[test]
+fn rv_p1_it_021_terminal_failures_allow_next_request() {
+    for basic in [true, false] {
+        // Real cooperative cancellation, with subsequent request recovery.
+        assert_replacement_at_strip(basic, 0);
+        for fault in [Fault::InputGeneration, Fault::InputValidation,
+            Fault::QueryPreparation, Fault::StripExecution, Fault::NonFiniteResult] {
+            let mut h = Harness::spawn_with_fault(None, Some(fault));
+            let case = request(1, basic).case;
+            let expected = failure_fixture(case, fault);
+            h.enqueue(request(1, basic), &[]);
+            h.enqueue(request(2, !basic), &[]);
+            assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+            h.wait_event(|e| matches!(e, WorkerTestEvent::TerminalSent { request_id: 1 }));
+            assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+            let notices = h.receive_terminal(1);
+            let WorkerFailure::Case(actual) = failed(&notices, 1) else {
+                panic!("expected typed case failure: {fault:?}");
+            };
+            assert_failure_payload(actual, &expected);
+            assert_eq!(h.controller.dispatch_ready().unwrap(), Some(2));
+            completed(&h.receive_terminal(2), 2, request(2, !basic).case);
+            assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+            let trace = h.shutdown();
+            assert_executed(&trace, &[1, 2]);
+            assert_strip_prefix(&trace, 2, if basic { 1 } else { 7 });
+        }
+    }
+}
+
+/// RV-P1-IT-022: A panic in the real request callback unwinds through the
+/// Worker request boundary. No debug has returned for the committed Strip.
+/// The actual Solver assertion path is tested separately in reference IT-012.
+#[test]
+fn rv_p1_it_022_request_panic_caught_and_worker_reused() {
+    for basic in [true, false] {
+        let mut h = Harness::spawn_with_fault(None, Some(Fault::RequestPanic));
+        h.enqueue(request(1, basic), &[]);
+        h.enqueue(request(2, !basic), &[]);
+        assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+        h.wait_event(|e| matches!(e, WorkerTestEvent::TerminalSent { request_id: 1 }));
+        assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+        let notices = h.receive_terminal(1);
+        let WorkerFailure::Panic { message } = failed(&notices, 1) else {
+            panic!("panic must remain a distinct failure");
+        };
+        assert!(message.contains("RV-P1-IT-022 request-local panic"));
+        assert!(!notices.iter().any(|n| matches!(&n.notification,
+            WorkerNotification::Progress { request_id: 1,
+                progress: ProgressInfo::StripCompleted { .. } })));
+        assert_eq!(h.controller.dispatch_ready().unwrap(), Some(2));
+        completed(&h.receive_terminal(2), 2, request(2, !basic).case);
+        assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+        let trace = h.shutdown();
+        assert_executed(&trace, &[1, 2]);
+        let old_strips: Vec<_> = trace.iter().filter(|e| matches!(e,
+            Trace::Worker(WorkerTestEvent::BeforeStrip { request_id: 1, .. }
+                | WorkerTestEvent::AfterStrip { request_id: 1, .. }))).collect();
+        assert_eq!(old_strips, vec![&Trace::Worker(
+            WorkerTestEvent::BeforeStrip { request_id: 1, strip_id: 0 })]);
+        assert_strip_prefix(&trace, 2, if basic { 1 } else { 7 });
+    }
+}
+
+/// RV-P1-IT-023: A thread panic outside the request guard drops the actual
+/// notification sender. GUI detects disconnection and the finished handle,
+/// without a fabricated terminal or automatic replay. Manual restart creates
+/// a fresh Worker and only a new request is processed.
+#[test]
+fn rv_p1_it_023_worker_exit_detected_and_manually_restarted() {
+    for basic in [true, false] {
+        let mut h = Harness::spawn_with_fault(Some(Gate::BeforeTerminal { request_id: 1 }),
+            Some(Fault::WorkerExit));
+        h.enqueue(request(1, basic), &[]);
+        assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+        h.wait_event(|e| matches!(e, WorkerTestEvent::BeforeTerminal { request_id: 1 }));
+        let old_thread = h.controller.worker_thread_id().expect("original Worker");
+        let before = h.controller.poll_notifications().expect("GUI receives progress");
+        assert!(!before.is_empty());
+        assert!(before.iter().all(|n| !is_terminal(&n.notification, 1)));
+        h.release_gate();
+
+        // Actual thread termination, not a synthetic Stopped or Failed notice.
+        let deadline = Instant::now() + GUARD;
+        while !h.controller.worker_is_finished() {
+            assert!(Instant::now() < deadline, "Worker exit before guard");
+            thread::yield_now();
+        }
+        let error = h.controller.poll_notifications().expect_err("real channel disconnected");
+        assert!(matches!(error, TransportError::WorkerDisconnected { active_request_id: Some(1) }));
+        assert!(h.controller.is_faulted());
+        assert!(h.controller.worker_is_finished());
+        assert_eq!(h.controller.worker_thread_id(), Some(old_thread));
+        assert!(h.controller.dispatch_ready().is_err());
+        assert!(h.controller.enqueue(request(2, !basic), |_, _| facts(false)).is_err());
+
+        let trace = h.trace();
+        assert_eq!(trace.iter().filter(|e| matches!(e,
+            Trace::Command(CommandObservation::Execute(1)))).count(), 1);
+        assert_eq!(trace.iter().filter(|e| matches!(e,
+            Trace::Worker(WorkerTestEvent::RequestStarted { request_id: 1, .. }))).count(), 1);
+        assert!(!trace.iter().any(|e| matches!(e,
+            Trace::Worker(WorkerTestEvent::TerminalSent { request_id: 1 }))));
+        assert_strip_prefix(&trace, 1, if basic { 7 } else { 1 });
+
+        h.controller.restart_worker().expect("manual restart joins old Worker and creates new one");
+        assert!(!h.controller.is_faulted());
+        assert_ne!(h.controller.worker_thread_id(), Some(old_thread));
+        assert!(h.controller.worker_thread_id().is_some());
+        assert_eq!(h.controller.dispatch_ready().unwrap(), None, "no automatic retry");
+        assert!(h.controller.poll_notifications().unwrap().is_empty());
+
+        // Manual restart uses the ordinary real execution path, not the
+        // old fault hooks. It retains the GUI wake adapter for new notices.
+        h.enqueue(request(3, !basic), &[]);
+        assert_eq!(h.controller.dispatch_ready().unwrap(), Some(3));
+        let notices = h.receive_terminal(3);
+        completed(&notices, 3, request(3, !basic).case);
+        assert!(notices.iter().all(|n| match &n.notification {
+            WorkerNotification::Started { request_id } |
+            WorkerNotification::Progress { request_id, .. } |
+            WorkerNotification::Completed { request_id, .. } |
+            WorkerNotification::Cancelled { request_id } |
+            WorkerNotification::Failed { request_id, .. } => *request_id == 3,
+            WorkerNotification::Stopped => false,
+        }));
+        assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+        let _ = h.shutdown();
     }
 }
