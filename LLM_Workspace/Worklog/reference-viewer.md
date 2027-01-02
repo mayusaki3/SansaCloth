@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-02-B（入力生成・検証テスト先行作成済み、Queryテストへ）
+現在工程: RV-04-02-C（Surface Queryテスト先行作成済み、有限値検査へ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -373,3 +373,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKおよび計算系承認済み方針により、UT-004～010を `reference/crates/sansacloth-reference/src/validation/input_tests.rs` に登録（最新コミット 296b5c732337a82e221f33c84a05126f91733c01、blob 743f9b70b0f457f1ae677fe678f2946d2dcb598d）。既存FixtureExchange（blob ae0517031c9858a891281d0087af055411545bc5）、Basic exporter（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）、Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、GSR Full Stage（blob 6986f0bd23beaff3ff426fa42939621bfa816053）、core SurfaceReference（blob f038b62d525dba874b1c6b71520f128d1aeb38eb）を参照。Basic30×147 CP、GSR36×9 CP、個別/統一入力同値、全66ケース再生成/ケース識別/原本不変、Basic/GSR入力コピーの不正55変種（座標範囲外・非有限・Domain不一致・重複ID・配列長不整合）を対象とする。既存Solverを呼ばず既存snapshotを書き換えない。
 - 暫定テスト仕様第3.2節にRust境界、入力のArc共有、Body/Strip/CP構造、エラーの分類と対象、計測/未実行境界を記録（コミット 7c0e09627292613749170d293b4e3195d26df285、blob e3825cbdf76ca44c86d5d1f04c04a49ed5b728b6）。Body meshは既存の世界座標と照合し二重姿勢適用なし。GSR表示メッシュ分割は未確定。型/関数/エラー名はテスト記述用の暫定決定、承認済み意味論は維持。UT-010のSolver未実行確認はIT-006。
 - RV-04-02先行テストコード10/31（UT-001～010）、全自動テスト10/117。validation/mod.rs/製品APIは未作成、未接続・未コンパイル・未実行、合格件数0。次はRV-04-02-C Query UT-011～016、その後有限値検査UT-017～019と共通実行IT-001～012。既存コード・CI・正式HLDocS文書化は未変更、Windowsの追加ビルドは未実施。
+
+## RV-04-02-C Surface Queryテスト先行作成（2027-01-02）
+- 利用者OKおよび計算系承認済み方針に従い、UT-011～016を `reference/crates/sansacloth-reference/src/validation/query_tests.rs` に登録（コミット c526b0276bfd0a9bd1030158537c9e28e358b9e0、blob f1bc04795c6596a754d3e55337b2223a8517e86f）。既存Basic exporter（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）、Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、FixtureExchange（blob ae0517031c9858a891281d0087af055411545bc5）、先行input_tests（blob 743f9b70b0f457f1ae677fe678f2946d2dcb598d）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）を参照。
+- 三角形補間・幾何法線・共有辺の探索順・分母/重みの境界値と後続候補検索・符号付き離隔・GSR解析面の表示メッシュ非依存（243入力×2）・直接Query不正入力panicを検査するコードを作成。暫定テスト仕様第4.1.1節に配置・API契約・境界を追記（コミット a778e57e430712208c78dea0d0c4cee2802e43d6、blob 19ae859a18e8bafe2b7c6cd756c394473c8d79e9）。内部API名はテスト作成用の暫定決定であり既存Solver意味論・許容値を変更しない。
+- RV-04-02先行テストコード16/31（UT-001～016）、全自動テスト16/117。validation/mod.rsと製品API未作成のため未接続・未コンパイル・未実行、合格件数0。次はRV-04-02-D有限値検査UT-017～019、その後共通実行IT-001～012。既存Solver、snapshot、CI、HLDocS正式文書化は未変更。Windows追加ビルドなし。
