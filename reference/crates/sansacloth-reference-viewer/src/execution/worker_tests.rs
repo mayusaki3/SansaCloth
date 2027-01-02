@@ -74,6 +74,7 @@ enum Trace {
 enum Gate {
     BeforeStrip { request_id: u64, strip_id: u64 },
     BeforeTerminal { request_id: u64 },
+    TerminalSent { request_id: u64 },
 }
 
 impl Gate {
@@ -85,6 +86,8 @@ impl Gate {
                     a == *b && x == *y,
             (Self::BeforeTerminal { request_id: a },
                 WorkerTestEvent::BeforeTerminal { request_id: b }) => a == *b,
+            (Self::TerminalSent { request_id: a },
+                WorkerTestEvent::TerminalSent { request_id: b }) => a == *b,
             _ => false,
         }
     }
@@ -102,6 +105,7 @@ enum Fault {
     NonFiniteResult,
     RequestPanic,
     WorkerExit,
+    WorkerExitAfterTerminal,
 }
 
 /// Builds an owned diagnostic fixture using existing input/output structures.
@@ -211,6 +215,10 @@ impl Harness {
                 if fault == Some(Fault::WorkerExit) && matches!(event,
                     WorkerTestEvent::BeforeTerminal { request_id: 1 }) {
                     panic!("RV-P1-IT-023 worker transport panic");
+                }
+                if fault == Some(Fault::WorkerExitAfterTerminal) && matches!(event,
+                    WorkerTestEvent::TerminalSent { request_id: 1 }) {
+                    panic!("RV-P1-IT-027 worker transport panic after terminal");
                 }
             })),
             case_failure: Some(Box::new(move |request: &Request| {
@@ -877,5 +885,281 @@ fn rv_p1_it_023_worker_exit_detected_and_manually_restarted() {
         }));
         assert_eq!(h.controller.dispatch_ready().unwrap(), None);
         let _ = h.shutdown();
+    }
+}
+
+
+/// Requests shutdown through the real controller and checks that the
+/// accepted pending work is discarded once. Repeated calls must not send
+/// another Shutdown or reopen admission.
+fn begin_checked_shutdown(h: &mut Harness, discarded: &[u64], active: Option<u64>) {
+    let effect = h.controller.begin_shutdown().expect("shutdown accepted");
+    assert_eq!(effect.discarded_ids, discarded);
+    assert_eq!(effect.cancel_running, active);
+    assert!(effect.send_shutdown);
+    assert!(h.controller.enqueue(request(99, true), |_, _| facts(false)).is_err());
+    assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+    let again = h.controller.begin_shutdown().expect("idempotent shutdown");
+    assert!(!again.send_shutdown);
+    assert!(again.discarded_ids.is_empty());
+}
+
+/// Observes actual thread completion, without sleeping or relying on the
+/// duration of a calculation. The deadline is only a deadlock guard.
+fn wait_worker_finished(h: &Harness) {
+    let deadline = Instant::now() + GUARD;
+    while !h.controller.worker_is_finished() {
+        assert!(Instant::now() < deadline, "Worker did not exit before guard");
+        thread::yield_now();
+    }
+}
+
+/// Receives all remaining notifications through the real GUI boundary until
+/// Stopped, verifies its uniqueness, observes thread exit, and joins.
+/// It deliberately does not initiate shutdown or release a held gate.
+fn finish_checked_shutdown(h: &mut Harness) -> Vec<ReceivedNotice> {
+    let deadline = Instant::now() + GUARD;
+    let mut notices = Vec::new();
+    loop {
+        notices.extend(h.controller.poll_notifications().expect("normal shutdown poll"));
+        if notices.iter().any(|n| matches!(&n.notification, WorkerNotification::Stopped)) {
+            break;
+        }
+        h.wake_rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .expect("Stopped before guard");
+    }
+    assert_eq!(notices.iter().filter(|n| matches!(&n.notification,
+        WorkerNotification::Stopped)).count(), 1);
+    let stopped = notices.last().expect("Stopped notification");
+    assert!(matches!(&stopped.notification, WorkerNotification::Stopped));
+    assert_eq!(stopped.effect, NoticeEffect::Stopped);
+    wait_worker_finished(h);
+    h.controller.join().expect("normal Worker joined");
+    assert!(h.controller.worker_thread_id().is_none(), "joined handle released");
+    assert!(h.controller.poll_notifications().unwrap().is_empty(),
+        "normal disconnect must not produce another terminal or Stopped");
+    assert!(h.controller.enqueue(request(100, false), |_, _| facts(false)).is_err());
+    assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+    assert!(!h.controller.is_faulted(), "ordinary shutdown is not transport failure");
+    notices
+}
+
+/// Validates the exact actual command-send order including the one Shutdown.
+/// No pending or post-shutdown request may be sent, even if not executed.
+fn assert_shutdown_commands(trace: &[Trace], active: bool) {
+    let commands: Vec<_> = trace.iter().filter_map(|entry| match entry {
+        Trace::Command(command) => Some(command.clone()),
+        _ => None,
+    }).collect();
+    let expected = if active {
+        vec![CommandObservation::Execute(1), CommandObservation::Shutdown]
+    } else {
+        vec![CommandObservation::Shutdown]
+    };
+    assert_eq!(commands, expected);
+}
+
+/// Confirms that every received request notification belongs to the only
+/// dispatched request; the worker lifecycle notice has no Request ID.
+fn assert_shutdown_notice_ids(notices: &[ReceivedNotice], id: u64) {
+    for notice in notices {
+        match &notice.notification {
+            WorkerNotification::Started { request_id }
+            | WorkerNotification::Progress { request_id, .. }
+            | WorkerNotification::Completed { request_id, .. }
+            | WorkerNotification::Cancelled { request_id }
+            | WorkerNotification::Failed { request_id, .. } => assert_eq!(*request_id, id),
+            WorkerNotification::Stopped => {}
+        }
+    }
+}
+
+/// RV-P1-IT-024: Idle Worker, with or without undispatched FIFO work.
+/// Admission closes before Shutdown; the real thread exits and is joined.
+#[test]
+fn rv_p1_it_024_idle_worker_shutdown() {
+    for pending in [false, true] {
+        let mut h = Harness::spawn(None);
+        if pending {
+            h.enqueue(request(2, true), &[]);
+            h.enqueue(request(3, false), &[]);
+        }
+        let discarded: &[u64] = if pending { &[2, 3] } else { &[] };
+        begin_checked_shutdown(&mut h, discarded, None);
+        let notices = finish_checked_shutdown(&mut h);
+        assert_eq!(notices.len(), 1, "only Stopped, no request was dispatched");
+        let trace = h.trace();
+        assert_shutdown_commands(&trace, false);
+        assert!(!trace.iter().any(|e| matches!(e, Trace::Worker(
+            WorkerTestEvent::RequestStarted { .. } | WorkerTestEvent::BeforeStrip { .. }
+            | WorkerTestEvent::AfterStrip { .. } | WorkerTestEvent::TerminalSent { .. }))));
+    }
+}
+
+/// Checks cooperative exit at a committed Strip's actual callback boundary.
+/// The real Solver call is permitted to finish before any stop or join.
+fn assert_shutdown_at_strip(basic: bool, strip_id: u64) {
+    use super::CancelReason;
+    let mut h = Harness::spawn(Some((1, strip_id)));
+    h.enqueue(request(1, basic), &[]);
+    assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+    h.wait_event(|e| matches!(e, WorkerTestEvent::BeforeStrip { request_id: 1, strip_id: s }
+        if *s == strip_id));
+    h.enqueue(request(2, !basic), &[]);
+    h.enqueue(request(3, basic), &[]);
+    begin_checked_shutdown(&mut h, &[2, 3], Some(1));
+    let mut notices = h.controller.poll_notifications().expect("nonblocking while gated");
+    assert!(!notices.is_empty());
+    assert!(notices.iter().all(|n| !is_terminal(&n.notification, 1)
+        && !matches!(&n.notification, WorkerNotification::Stopped)));
+    assert!(!h.controller.worker_is_finished());
+    assert!(!h.trace().iter().any(|e| matches!(e,
+        Trace::Worker(WorkerTestEvent::AfterStrip { request_id: 1, strip_id: s }) if *s == strip_id)));
+    assert_shutdown_commands(&h.trace(), true);
+
+    h.release_gate();
+    notices.extend(finish_checked_shutdown(&mut h));
+    assert_shutdown_notice_ids(&notices, 1);
+    let terminal: Vec<_> = notices.iter().filter(|n| is_terminal(&n.notification, 1)).collect();
+    assert_eq!(terminal.len(), 1);
+    assert!(matches!(&terminal[0].notification, WorkerNotification::Cancelled { request_id: 1 }));
+    assert_eq!(terminal[0].effect, NoticeEffect::Cancelled {
+        request_id: 1, reason: Some(CancelReason::Shutdown),
+    });
+    let trace = h.trace();
+    assert_shutdown_commands(&trace, true);
+    assert_executed(&trace, &[1]);
+    assert_strip_prefix(&trace, 1, strip_id + 1);
+    // Committed work returned a real Debug and passed its finite check,
+    // not a fabricated early stop. Later Strip calls must not appear.
+    let completed_strips: Vec<_> = notices.iter().filter_map(|n| match &n.notification {
+        WorkerNotification::Progress { request_id: 1,
+            progress: ProgressInfo::StripCompleted { strip_id } } => Some(*strip_id),
+        _ => None,
+    }).collect();
+    assert_eq!(completed_strips, (0..=strip_id).collect::<Vec<_>>());
+}
+
+/// RV-P1-IT-025: Basic shutdown during the first and a middle committed
+/// Strip. All waiting requests are discarded and no later Strip starts.
+#[test]
+fn rv_p1_it_025_basic_shutdown_waits_for_committed_strip() {
+    for strip_id in [0, 3] {
+        assert_shutdown_at_strip(true, strip_id);
+    }
+}
+
+/// RV-P1-IT-026: GSR's single committed Strip finishes normally at the
+/// Solver boundary, but its case is cancelled by the shutdown intention.
+#[test]
+fn rv_p1_it_026_gsr_shutdown_waits_for_single_strip() {
+    assert_shutdown_at_strip(false, 0);
+}
+
+/// RV-P1-IT-027 normal variant: shutdown before terminal send, after send
+/// but before GUI receipt, or after legitimate receipt. A previously fixed
+/// Completed result cannot be changed into a cancellation on shutdown.
+fn assert_shutdown_terminal_race(basic: bool, timing: u8) {
+    let gate = (timing == 0).then_some(Gate::BeforeTerminal { request_id: 1 });
+    let mut h = Harness::spawn_at(gate);
+    let case = request(1, basic).case;
+    h.enqueue(request(1, basic), &[]);
+    assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+    if timing == 0 {
+        h.wait_event(|e| matches!(e, WorkerTestEvent::BeforeTerminal { request_id: 1 }));
+    } else {
+        h.wait_event(|e| matches!(e, WorkerTestEvent::TerminalSent { request_id: 1 }));
+    }
+    let mut notices = Vec::new();
+    if timing == 2 {
+        notices = h.receive_terminal(1);
+        completed(&notices, 1, case);
+    }
+    h.enqueue(request(2, !basic), &[]);
+    begin_checked_shutdown(&mut h, &[2], (timing != 2).then_some(1));
+    if timing == 0 {
+        h.release_gate();
+    }
+    notices.extend(finish_checked_shutdown(&mut h));
+    if timing == 2 {
+        completed(&notices, 1, case);
+    } else {
+        discarded_completion(&notices, 1, case);
+    }
+    assert_shutdown_notice_ids(&notices, 1);
+    let trace = h.trace();
+    assert_shutdown_commands(&trace, true);
+    assert_executed(&trace, &[1]);
+    assert_strip_prefix(&trace, 1, if basic { 7 } else { 1 });
+}
+
+/// RV-P1-IT-027 abnormal variant: hold the real transport just before or
+/// after its terminal send. Once shutdown is accepted, the thread panics
+/// outside the request guard. A sent result must be drained before reporting
+/// disconnect; an unsent result cannot be reconstructed as a terminal.
+fn assert_shutdown_disconnect(basic: bool, terminal_sent: bool) {
+    let (gate, fault) = if terminal_sent {
+        (Gate::TerminalSent { request_id: 1 }, Fault::WorkerExitAfterTerminal)
+    } else {
+        (Gate::BeforeTerminal { request_id: 1 }, Fault::WorkerExit)
+    };
+    let mut h = Harness::spawn_with_fault(Some(gate), Some(fault));
+    let case = request(1, basic).case;
+    h.enqueue(request(1, basic), &[]);
+    assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+    h.wait_event(|e| gate.matches(e));
+    h.enqueue(request(2, !basic), &[]);
+    // Drain progress in the before-send variant. In the after-send variant,
+    // intentionally leave the real terminal in the channel until disconnect.
+    let mut notices = if terminal_sent { Vec::new() } else {
+        let before = h.controller.poll_notifications().expect("progress before exit");
+        assert!(!before.is_empty());
+        assert!(before.iter().all(|n| !is_terminal(&n.notification, 1)));
+        before
+    };
+    begin_checked_shutdown(&mut h, &[2], Some(1));
+    h.release_gate();
+    wait_worker_finished(&h);
+    if terminal_sent {
+        notices.extend(h.controller.poll_notifications().expect("drain sent terminal before disconnect"));
+        discarded_completion(&notices, 1, case);
+    }
+    let error = h.controller.poll_notifications().expect_err("real abnormal disconnect during shutdown");
+    let expected_active = (!terminal_sent).then_some(1);
+    assert!(matches!(error, TransportError::WorkerDisconnected { active_request_id }
+        if active_request_id == expected_active));
+    assert!(h.controller.is_faulted());
+    assert_shutdown_notice_ids(&notices, 1);
+    assert!(!notices.iter().any(|n| matches!(&n.notification, WorkerNotification::Stopped)));
+    if !terminal_sent {
+        assert!(notices.iter().all(|n| !is_terminal(&n.notification, 1)));
+    }
+    assert!(h.controller.enqueue(request(3, basic), |_, _| facts(false)).is_err());
+    // Even in the abnormal path the failed thread must be reaped, and
+    // its panic must not be reported as a successful ordinary join.
+    assert!(h.controller.join().is_err());
+    assert!(h.controller.worker_thread_id().is_none());
+    assert!(h.controller.is_faulted());
+    let trace = h.trace();
+    assert_shutdown_commands(&trace, true);
+    assert_eq!(trace.iter().filter(|e| matches!(e,
+        Trace::Worker(WorkerTestEvent::RequestStarted { request_id: 1, .. }))).count(), 1);
+    assert_eq!(trace.iter().filter(|e| matches!(e,
+        Trace::Worker(WorkerTestEvent::TerminalSent { request_id: 1 }))).count(),
+        if terminal_sent { 1 } else { 0 });
+    assert_strip_prefix(&trace, 1, if basic { 7 } else { 1 });
+}
+
+/// RV-P1-IT-027: Normal and abnormal shutdown/terminal order variants
+/// for Basic and GSR. No automatic retry or double terminal adoption.
+#[test]
+fn rv_p1_it_027_shutdown_terminal_and_disconnect_order() {
+    for basic in [true, false] {
+        for timing in 0..3 {
+            assert_shutdown_terminal_race(basic, timing);
+        }
+        for terminal_sent in [false, true] {
+            assert_shutdown_disconnect(basic, terminal_sent);
+        }
     }
 }
