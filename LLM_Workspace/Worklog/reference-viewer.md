@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-03-B（要求管理UT-020～031先行作成済み、Worker結合ITへ）
+現在工程: RV-04-03-C（Worker通信IT-013～016先行作成済み、協調中断ITへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -404,3 +404,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりUT-026～031を `reference/crates/sansacloth-reference-viewer/src/execution/request_tests.rs` に追記（最新コミット 4fbae2ab7d4a319f67cc85a67db529a4860d6d82、blob 86d3a6bc3882e374b3685ec800f1e3d51694b6f4）。暫定テスト仕様（blob 3cc500d58e1a76d8a8850710a841046c5ec085cd）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行UT-020～025（blob d694a9533cfe5c9e209bbb30a6e2303d70293ba2）を参照。
 - 置換済みCompleted不採用・中断成功/不成立・旧通知遅延、独立保持要求の採用、異常/未知/未送信/Case不一致/重複通知、状態遷移・要求専用フラグ、終了受付/待機破棄/停止を検査。通知の識別・分類を受信境界へ投入し、実Solver結果の仮造は行わない。失敗payload・実チャネル・再描画・実Worker終了/joinはITで検証。中断理由はGUI保持、置換後に終了受付した場合はShutdownに更新する暫定境界。テスト仕様第5.1.2節にAPI契約を記録（コミット 39856a5d22e758d8721b85b0af2a4bc676247297、blob 4065ca809c003fe79596afaa8b7ac1c131fca611）。
 - RV-04-03先行テスト12/27（単体UT-020～031すべて）、Phase 1自動テスト43/117。Viewer crate・機能実装未作成、Workspace未変更、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。次はRV-04-03-C（IT-013～016、単一Worker/FIFO/通知/非ブロッキング受信、以降IT-017～027を段階化）。既存Solver・CI・正式HLDocS文書化は未変更。Windows追加作業なし。
+
+## RV-04-03-C Worker通信・逐次実行テスト先行作成（2027-01-02）
+- 利用者OKによりIT-013～016を `reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs` に登録（コミット f0a42f7a7705feecb08cc39e5bb3ae160a7a8b32、blob 6150c5ceddf4e6b243d3dd02bd711413eebf7114）。暫定テスト仕様（blob 4065ca809c003fe79596afaa8b7ac1c131fca611）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行要求UT（blob 86d3a6bc3882e374b3685ec800f1e3d51694b6f4）、共通ケース実行IT（blob 29491743bfc33937e3270df41c9ecd1c426aca68）を参照。
+- IT-013は単一専用Workerの3要求逐次実行、終端送信済みGUI未受信時の送信禁止。IT-014はBasic/GSR同一チャネル・進捗/終端通知・Wake・実結果と直接呼出しの同値。IT-015はStrip確定実行境界の保留中の非ブロッキング受信・登録と通知Wake、空ポール時の追加Wakeなし。IT-016はR1保持と待機R2/R3→R4完全置換の実送信/実実行R1→R4のみを検査する。実行境界は既存任意コールバックを利用しSolver内部停止や偽のSolverは追加しない。mpsc同期待ち・30秒は停止防止ガードで性能要件ではない。
+- 暫定ExecutionController/通知payload/実操作観測契約をテスト仕様第5.2.1節へ追記（コミット 65a9e9b24ec94b5b292be9852afaef5cbbf8828a、blob b2c2ab4bbceb413b6b68b4119855603e70bca86e）。既存Workspace、Solver、CI、正式HLDocS文書化は未変更。RV-04-03先行テスト16/27、Phase 1自動テスト47/117。Viewer crate・機能実装・観測境界未作成、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測、Windows追加作業なし。次はRV-04-03-D（IT-017～020 協調中断・不成立・旧終端競合）。
