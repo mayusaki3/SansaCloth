@@ -127,7 +127,7 @@ fn for_each_nonfinite(
 /// domain identifiers, and both Support arrays. Do not use f64 PartialEq
 /// here because NaN != NaN and signed zero must remain distinguishable.
 #[derive(Debug, PartialEq, Eq)]
-struct DebugBits {
+pub(super) struct DebugBits {
     vectors: [Vec<[u64; 3]>; 8],
     references: Vec<[u64; 3]>,
     separation: Vec<u64>,
@@ -136,7 +136,7 @@ struct DebugBits {
 }
 
 /// Captures a complete Debug snapshot without floating-point arithmetic.
-fn bits(debug: &ReferenceSurfaceSolverDebug) -> DebugBits {
+pub(super) fn bits(debug: &ReferenceSurfaceSolverDebug) -> DebugBits {
     let vectors = [
         &debug.initial_positions_m,
         &debug.bridge_positions_m,
