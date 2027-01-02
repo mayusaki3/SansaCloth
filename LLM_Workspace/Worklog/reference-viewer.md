@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-03-A（FIFO・置換UT-020～025先行作成済み、結果採用UTへ）
+現在工程: RV-04-03-B（要求管理UT-020～031先行作成済み、Worker結合ITへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -399,3 +399,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりUT-020～025を `reference/crates/sansacloth-reference-viewer/src/execution/request_tests.rs` に登録（コミット 6a64cdaba9736548cb089b6e2ad0463924231ccd、blob d694a9533cfe5c9e209bbb30a6e2303d70293ba2）。暫定テスト仕様第5.1節（blob b2e408ea0ead96d4885d06bc0a806f3a3d2689b8）、暫定設計第2/6章（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Workspace（blob 5bc873bf5438e6c26ebd1da2779290de65df5c6e）、共通実行テスト（blob 29491743bfc33937e3270df41c9ecd1c426aca68）を参照。
 - FIFO空/単数/複数、R1保持とR2/R3→R4待機内置換、保持必須要素1件/複数、7条件の独立否定＋正対照、4待機要素の非空15部分集合、実行中置換8条件×待機破棄有無16変種を検査。中断フラグ設定とactive解放は別。要求組ごとの事実入力と実際の置換判定を区別し、汎用依存グラフや公開置換APIを追加しない。暫定内部契約をテスト仕様第5.1.1節に記録（コミット 563c842a3774e0f1dddbf24395e1f1270544ddaa、blob 3cc500d58e1a76d8a8850710a841046c5ec085cd）。
 - RV-04-03先行テスト6/27（UT12、IT15のうちUT-020～025）、Phase 1自動テスト37/117。Viewer crate/実行管理モジュールは未作成、Workspace未変更、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。次はRV-04-03-B（UT-026～031 結果採用・終端・中断フラグ・終了）。既存Solver・CI・正式HLDocS文書化は未変更。Windows追加作業なし。
+
+## RV-04-03-B 結果採用・終端・終了テスト先行作成（2027-01-02）
+- 利用者OKによりUT-026～031を `reference/crates/sansacloth-reference-viewer/src/execution/request_tests.rs` に追記（最新コミット 4fbae2ab7d4a319f67cc85a67db529a4860d6d82、blob 86d3a6bc3882e374b3685ec800f1e3d51694b6f4）。暫定テスト仕様（blob 3cc500d58e1a76d8a8850710a841046c5ec085cd）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行UT-020～025（blob d694a9533cfe5c9e209bbb30a6e2303d70293ba2）を参照。
+- 置換済みCompleted不採用・中断成功/不成立・旧通知遅延、独立保持要求の採用、異常/未知/未送信/Case不一致/重複通知、状態遷移・要求専用フラグ、終了受付/待機破棄/停止を検査。通知の識別・分類を受信境界へ投入し、実Solver結果の仮造は行わない。失敗payload・実チャネル・再描画・実Worker終了/joinはITで検証。中断理由はGUI保持、置換後に終了受付した場合はShutdownに更新する暫定境界。テスト仕様第5.1.2節にAPI契約を記録（コミット 39856a5d22e758d8721b85b0af2a4bc676247297、blob 4065ca809c003fe79596afaa8b7ac1c131fca611）。
+- RV-04-03先行テスト12/27（単体UT-020～031すべて）、Phase 1自動テスト43/117。Viewer crate・機能実装未作成、Workspace未変更、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。次はRV-04-03-C（IT-013～016、単一Worker/FIFO/通知/非ブロッキング受信、以降IT-017～027を段階化）。既存Solver・CI・正式HLDocS文書化は未変更。Windows追加作業なし。
