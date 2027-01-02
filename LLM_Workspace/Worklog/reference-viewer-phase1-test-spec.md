@@ -139,6 +139,15 @@ Basicの現行exporterのUV重心補間、探索順、幾何法線と許容値�
 - 暫定内部API: `check_strip_finite(strip_id: u64, points: &[ControlPointIdentity], debug: &ReferenceSurfaceSolverDebug) -> Result<(), NonFiniteDiagnostic>`。入力とDebugは構造対応済み・読み取り専用。診断はstage（Copy/Debug/PartialEqの `NonFiniteStage`: Initial/Bridge/Gravity/Conformity/Collision/Final）、strip_id、stable_id（u64）、field（既存Debugのフィールド名とベクトル成分またはUV成分を示す文字列。例: `gravity_positions_m.y`、`surface_references.u`）を持つ。診断はDebug原本を置換しない。所有する異常Debugの保持・後続Strip停止・Failed結果の確認はIT-009～012、GPU転送禁止は後続表示テストで検証する。命名・ラベルはテスト記述用の暫定決定であり既存Solverや公開APIの仕様変更ではない。
 - validation/mod.rsおよび製品API未作成につき、未接続・未コンパイル・未実行。カバレッジ未計測。
 
+#### 4.3.2 異常停止・診断保持テスト実装（RV-04-02-E2）
+
+- [execution_tests.rs](../../reference/crates/sansacloth-reference/src/validation/execution_tests.rs) にIT-009～012を追加。IT-009はBasicの先頭/中間/最終Strip（0/3/6）×NaN/+Inf/-Infの9変種、IT-010はGSR単一Stripの3変種。IT-011はBasicの正常3 Strip後にUVの固有NaNペイロードと有限の符号付きゼロを注入する1変種。IT-012はBasic 0/3/6、GSR 0の4変種。計17変種。
+- 正常基準と同じ実Solverの返却Debugにだけ非有限値を注入し、直後のInspectStripまでの操作・通知列を確認する。異常Stripでは成功通知StripCompletedを発行せず、後続Strip・AggregateCase・CaseCompletedを実行しない。既に発行した正常Strip通知は正常基準と同一であることを照合するが、部分成功としてCompletedを返すことは認めない。失敗通知・GPU転送禁止は後続Worker/表示テストで検証する。
+- 暫定テスト契約: ExecutionFailureKind::NonFiniteResult、ExecutionFailure.nonfinite: Option<NonFiniteDiagnostic>、abnormal_strip: Option<StripResult>（独立所有、必要に応じBox化可）。failure.case、strip_idおよび診断のstage/strip_id/stable_id/fieldを照合し、所有する異常StripのCP対応と全取得Debugを正常基準への独立注入結果および実注入時のビット列と照合する。UT-019と共通の `finite_tests::bits` をテスト限定で再利用し、NaN、符号付きゼロ、配列長、Support、Domainを含む原本保存を検証。以前取得済みの正常Strip結果を失敗側で保持するかは本検証で固定しない。
+- E1のExecutionTestHooksに `after_solve: Option<&mut dyn FnMut(u64, &mut ReferenceSurfaceSolverDebug)>`（実Solverから正常返却後、InspectStrip開始前に実行）と `before_solve: Option<&mut dyn FnMut(u64, &mut ReferenceSurfaceSolverInput)>`（SolveStrip操作観測後、実Solver呼出し前に、テスト時だけ入力の局所コピーに適用）を追加するテスト契約。通常経路は無介入・不要なコピーなし。両フックはcfg(test)の内部観測/異常注入境界に限定し、製品コールバックの読み取り専用性を変更しない。
+- IT-012ではbefore_solveで局所コピーのsurface_references要素を1件削減し、既存 `solve_with_debug` の冒頭の配列長assertを実際に発生させる。テストによる外側catch_unwindはWorkerの捕捉境界を代替するもので、共通実行API内部で成功/通常の結果異常へ変換しない。panicしたStripのafter_solve/InspectStrip/StripCompletedは発生せず、後続Strip・集約・正常完了なし。既存Solver本体とassert、入力原本、snapshotは変更しない。Worker通知・復旧はRV-04-03で検査する。
+- これでRV-04-02のUT-001～019、IT-001～012（31件）の先行テストコードを配置済み。validation/mod.rs・製品API・観測境界未作成のため未接続・未コンパイル・未実行、合格/100%カバレッジ達成を意味しない。次工程はRV-04-03（Worker・要求管理テスト）。
+
 ## 5. Worker・要求管理テスト（RV-03-04 承認済み）
 
 対象: RV-01-02～04/08～09/15/17～18、暫定設計第5・6・9章、RV-02-17～20/35。GUIの要求・状態管理と単一Workerの共通ケース実行を分離して検証する。要求の目的・依存関係はテスト上の前提として明示し、Phase 1に汎用依存管理機構を追加する要求ではない。
