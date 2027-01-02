@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-03-D（協調中断IT-017～020先行作成済み、異常復旧ITへ）
+現在工程: RV-04-03-E（Worker異常復旧IT-021～023先行作成済み、終了ITへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -414,3 +414,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりIT-017～020を `reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs` に追記（コミット 0842948d2ea987a003eb7f1aad7c11187ce36a11、blob be462d12bccc734964b860a438ac9ac67d119c48）。暫定テスト仕様（blob b2c2ab4bbceb413b6b68b4119855603e70bca86e）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行Worker通信IT（blob 6150c5ceddf4e6b243d3dd02bd711413eebf7114）を参照。
 - IT-017 Basic 0/3 Strip境界2変種、IT-018 GSR単一1変種、IT-019 完全置換7条件個別否定×両系統14変種、IT-020 両系統×旧結果確定後送信前/送信済みGUI未受信/正規受信後の3競合順6変種、合計23変種。実行確定済みStripの完了、後続停止、Cancelled/Completed識別、終端受信後ののみ次送信、旧Completed不採用と独立保持要求採用を検証する。BeforeTerminal観測を追加しmpscで同期。実Solver内部は保留/変更せず、CaseCompleted以後のCancel無効と既存コールバック境界を維持する。
 - テスト用暫定契約を第5.2.2節に記録（コミット 3d8f15adfee70110996219a5d9877251fe32929e、blob 98d4bb07d50baa56b85234eee06d764439d2d1cf）。RV-04-03先行テスト20/27、Phase 1自動テスト51/117。Viewer crate・製品API・観測境界未実装、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-03-E（IT-021～023 Worker異常・復旧）、その後RV-04-03-F（IT-024～027 Worker終了）。
+
+## RV-04-03-E Worker異常・復旧テスト先行作成（2027-01-02）
+- 利用者OKによりIT-021～023を `reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs` に追記（コミット 914710cf1c9dcfd6de11d5230172db495866d8c6、blob a698f90b4a5ce5608f9d5638bf105824c93d0142）。暫定テスト仕様（blob 98d4bb07d50baa56b85234eee06d764439d2d1cf）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行Worker IT（blob be462d12bccc734964b860a438ac9ac67d119c48）、共通ケースIT（blob 29491743bfc33937e3270df41c9ecd1c426aca68）を参照。
+- IT-021は協調中断および5異常分類×Basic/GSRの12変種、IT-022は実要求コールバックpanic×両系統2変種、IT-023は実Workerスレッドpanic・チャネル切断・手動再生成×両系統2変種、計16変種。型付き失敗通知・診断原本のビット保持・同一Worker復旧とWorker自体の異常終了を区別し、再試行なし、新規要求のみ受付を検査する。異常分類注入は通信伝播試験用で、実Solver異常検出は先行共通ケースITで別途検証する。実正常結果の捏造なし。
+- 暫定内部契約をテスト仕様第5.2.3節へ記録（コミット 37ea5e4a64fd817c551dd6d5182b9084c568b9fd、blob f096a54d4a6762d1477e9b08ea0c8a46ddeaad0e）。RV-04-03先行テスト23/27、Phase 1自動テスト54/117。Viewer crate・製品API・観測境界未実装、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化は未変更、Windows追加作業なし。次はRV-04-03-F（IT-024～027 Worker終了・競合）。
