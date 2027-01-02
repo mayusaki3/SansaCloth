@@ -104,6 +104,16 @@ Basicの現行exporterのUV重心補間、探索順、幾何法線と許容値�
 | RV-P1-IT-007 | Query準備または実行の失敗をテスト境界で発生させる（捕捉可能panicは後続Workerテストへ） | 入力エラー、実行エラー、結果異常を区別。異常後のStripを実行せず、正常結果としない。panicを通常の成功結果へ変換しない |
 | RV-P1-IT-008 | 異なるケースを実行してから同一ケースを再実行する | 独立実行で前回状態を引き継がず、入力・結果・CP対応が同一ケースで再現。GUIや描画なしで実行できる |
 
+#### 4.2.1 共通ケース実行テストの実装配置（RV-04-02-E1）
+
+- [execution_tests.rs](../../reference/crates/sansacloth-reference/src/validation/execution_tests.rs) にIT-001～008を先行配置。独立条件表から全66ケース（Basic30×7 Strip、GSR36×1 Strip、計246 Strip）を生成し、正常実行・Continue通知時の全取得Debug同値・対応入力Arc同一性・直接 `ReferenceSurfaceSolver::solve_with_debug` との比較を行う。BasicはUT-011～016で検証する共通メッシュQuery、GSRは既存解析Queryを直接用いる。入力原本と既存snapshotを変更しない。
+- IT-004は代表Basic/GSRで全Cancel可能通知境界22変種（CaseStarted/InputGenerated/QueryPreparedおよび各StripのStarted/Completed）。通知と実際の処理境界の順序・停止を同時検査する。IT-005は同2ケースのCaseCompletedでCancel、IT-008は両系統を交互に独立再実行する。IT-006は両系統4異常（非有限UV・位置、Stable ID重複、配列長不整合）を生成エラー/生成済み不正入力の2経路で注入する16変種。IT-007はQuery準備と全Stripの実行境界の失敗10変種。結果異常そのものはIT-009～012で検証する。
+- 暫定API（命名はテスト記述用）: `execute_case(&CaseDescriptor, Option<&mut dyn for<'a> FnMut(CaseEvent<'a>) -> ExecutionControl>) -> CaseExecutionOutcome`。結果はCompleted(ValidationCaseResult) / Cancelled（ケース識別のみ等の構造体variant、正常結果なし）/ Failed(ExecutionFailure)。ValidationCaseResultはinput: Arc<ValidationCaseInput>、strips: Vec<StripResult>。StripResultはstrip_id、points（ControlPointIdentity配列）、debug（既存ReferenceSurfaceSolverDebug）。CallbackはCaseStarted(&CaseDescriptor)、InputGenerated(&Arc<ValidationCaseInput>)、QueryPrepared、StripStarted(&StripInput)、StripCompleted(&StripResult)、CaseCompleted(&ValidationCaseResult)。同期の読み取り専用参照とContinue/Cancelを用い、Solverのジェネリック境界は変更しない。
+- 処理の観測順はCaseStarted→GenerateInput→ValidateInput→InputGenerated→PrepareQuery→QueryPrepared→各StripのStripStarted→SolveStrip(id)→InspectStrip(id)→StripCompleted→AggregateCase→CaseCompleted。InputGeneratedは検証成功後の通知とし、失敗時は発行しない（暫定の境界具体化）。InspectStripは返却直後の有限値検査。Cancel後に後続作業を開始しない。CaseCompletedでのCancelは無効。観測は実際に開始した処理を記録し、通知のみで代用しない。
+- テスト専用 `execute_case_with_test_hooks(case, callback, ExecutionTestHooks { ... })` は通常APIと同一の内部実行経路のみに接続し、別の模擬実行器を作らない。hooksはDefaultで無介入、observe: Option<&mut dyn FnMut(ExecutionOperation)>、input_override: Option<Result<Arc<ValidationCaseInput>, InputError>>、fail_operation: Option<ExecutionOperation>。テスト操作は直前の観測後に指定境界で失敗を返すものとし、通常APIやSolver公開面に追加しない。ExecutionOperationは上記の操作enum（Copy/Debug/PartialEq/Eq）。注入後の実処理を省略するのは指定されたテスト境界のみ。InputErrorは先行契約に加えClone、ControlPointIdentityはPartialEq/Debug、結果/エラーはDebugを想定する。
+- ExecutionFailureはkind（InputGeneration/InputValidation/QueryPreparation/StripExecution、結果異常は後続で具体化）、case、strip_id: Option<u64>、input_error: Option<InputError>。生成/検証のエラーは既存の対象識別情報を伝播する。異常Debugの所有契約とpanicの検査はIT-009～012で追記する。
+- validation/mod.rs・製品APIおよびテスト用観測境界は未作成。未接続・未コンパイル・未実行、カバレッジ未計測。承認済み要件・Solverアルゴリズム・既存CIは変更しない。
+
 ### 4.3 NaN/Inf検出・停止
 
 既存Solverには内部assertがあるため、異常値が必ずSolverから返るとは仮定しない。取得済みDebugへの異常注入を用いて有限値検査自体を検証し、実行制御テストではテスト用のStrip完了結果を使用する。実Solverのassertを無効化しない。
