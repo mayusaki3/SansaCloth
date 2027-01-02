@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-04-A（Stage表示・原本と派生データUT-032～038先行作成済み、CP選択UTへ）
+現在工程: RV-04-04-B（CP選択・共有表示状態UT-039～048先行作成済み、Dirty Flag UTへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -429,3 +429,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりUT-032～038を `reference/crates/sansacloth-reference-viewer/src/display/stage_tests.rs` に登録（コミット 0d9ec55a98fa1f5a35b9f56ac34c3f8c85fe2658、blob a56c0c3ed30b5851727994467a10545abaa0af40）。暫定テスト仕様（blob 8f903df628dbe03e6311156a733560b5105d6fe5）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Solver（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、先行入力/実行/有限値テストおよびFixtureExchangeを参照。
 - Basic/GSRの生成入力と相異なる合成Debugを用い、全7 Stage/全CPの位置参照と付帯情報の対応、未取得とゼロの区別、Body/Cloth線分の分離、取得済み選択CP・重力情報、f64原本保持と描画境界f32変換、正常採用結果のみの表示受付を検査する。異常座標/離隔NaN・±Inf、取消、不採用、panicは正常表示へ渡さず、異常診断原本は保持する。実Solverを呼ばず実描画の表現品質を先行固定しない。
 - 暫定内部境界を第6.1.1節へ記録（コミット ea5f54bfd7b39c2e9650ab72df2475d36a676590、blob af5849deac1ecbaa6f404d3fe6fb8d6b0156e3a6）。RV-04-04先行テスト7/53、Phase 1自動テスト65/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-B（CP選択・共有表示状態UT-039～048）。
+
+## RV-04-04-B CP選択・共有表示状態テスト先行作成（2027-01-02）
+- 利用者OKによりUT-039～048を `reference/crates/sansacloth-reference-viewer/src/display/selection_tests.rs` に登録（コミット ce21d7d6daff41ecc8ea96d3b63994bd81d8e9d9、blob 2107969a460697aa14bf411d269b71f90154665d）。暫定テスト仕様（blob af5849deac1ecbaa6f404d3fe6fb8d6b0156e3a6）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、前工程Stage合成fixtureを参照。stage_tests.rsはfixtureのテスト内共有用可視性のみ変更（コミット ce9e645e5ae8d933ec7607da0233a1df44524f8c、blob 6990510f720367cc2578e732da83e6b5c3591a31）。
+- Case＋Stable IDの単一選択、全Stage/同一Case再計算/固有状態変更時の保持、別Case/CP消失時の解除、実CP・投影CP以外の除外、論理pixel距離半径内（境界含む）と3D深度/Stable IDによる順位、2D深度なし、表示可否・遮蔽設定連動、断面外選択保持、3D/2D/同時表示の領域・Inspector/設定切替時の原本/状態保持を検査。選択半径5はテスト用、実値・視認性・遮蔽手法・描画操作は後続評価。断面候補は合成入力、実断面演算なし。
+- 暫定内部境界を第6.2.1節へ記録（コミット d788040df16c7a1ab7ab6039dd602c268bae763d、blob 447a2733661cc1e5e93f031b011c40b46be63496）。RV-04-04先行テスト17/53、Phase 1自動テスト75/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-C（Dirty Flag・更新状態UT-049～052）。
