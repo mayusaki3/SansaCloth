@@ -240,6 +240,16 @@ panic=abort等の捕捉不能異常の復旧を本テストの成功条件に含
 - 暫定内部契約としてExecutionController::worker_is_finished() -> bool、worker_thread_id() -> Option<ThreadId>、is_faulted() -> bool、restart_worker()を用いる。手動再生成では旧終了ハンドルをjoinして新Workerを生成し、旧要求を再送せず、新規要求を受理する。旧異常注入フックは継承せずGUI用Wake境界を維持する。ReceivedNoticeはテストでDebug表示可能とする。同期は既存mpscゲートと期限付きスレッド終了観測を使う。これらは暫定内部API名であり、製品公開APIの追加決定ではない。
 - 計16変種。Viewer crate・製品API・観測境界未実装、未接続・未コンパイル・未実行、カバレッジ未計測。次はIT-024～027（Worker終了・競合）。
 
+#### 5.2.4 Worker終了・終端競合テスト実装（RV-04-03-F）
+
+- [worker_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs) にIT-024～027を追記。IT-024は待機要求なし/未送信FIFOありの2変種。受付停止、待機破棄、Shutdown実送信1回、再終了受付による二重送信なし、Stopped実受信、実スレッドの終了確認後にjoin、終了後の受付・実送信なしを確認する。
+- IT-025はBasicの先頭/中間Strip（0/3）の2変種、IT-026はGSR単一Stripの1変種。Continue確定後のBeforeStripゲートで待機要求2件を登録して終了を受け付ける。保留中に新規受付拒否・待機破棄・Shutdown実送信・GUI非ブロッキング受信を確認し、ゲート解放後に実Solver呼出しとStripCompletedを確認する。後続Strip・要求を開始せず、Cancelled（理由Shutdown）1回、Stopped、実スレッド終了、joinを検査する。Solver内部の演算命令を直接停止するものではない。
+- IT-027正常系はBasic/GSR×終端確定後送信前/送信済みGUI未受信/正規受信後の3順（6変種）。終了前に正規受信した結果と、終了後に受信したCompleted（不採用）を区別する。結果確定後にCancelledへ変換しない。いずれも待機要求の送信なし、終端1回、Stoppedとjoinを検査する。
+- IT-027異常系はBasic/GSR×終端送信前/送信済みの2順（4変種）。既存BeforeTerminalとTerminalSent（実送信・Wake後）の観測境界でゲートを設け、終了受付後に要求捕捉範囲外の実Worker panicを発生させる。送信前なら終端未送達・active IDあり、送信済みなら実Completedを不採用の終端として受信・active IDなし。実チャネル切断とスレッド終了を観測し、架空の終端やStoppedを生成しない。自動再試行/新規要求の実行なし。
+- 暫定受信契約の具体化: 終端送信済みで切断した場合、poll_notifications()は先に実受信済み通知を返し、切断異常は次のpollで報告する（結果を捨てることや正常切断とすることは不可）。正規Stoppedを受信した正常切断は追加異常/通知を生じない。joinは正常終了でOk、異常panic終了でErrとし、どちらも終了済みJoinHandleを回収してworker_thread_id()をNoneとする。異常状態はjoinで正常状態へ戻さない。テスト用暫定内部契約であり、製品公開APIの追加決定ではない。
+- 計15変種。テスト同期は既存mpscゲートと期限付きスレッド終了観測のみ。30秒は停止防止ガードで性能要件ではない。OSのウィンドウ終了操作・描画終了は後続WTで検証する。既存Solverアルゴリズム変更なし。
+- RV-04-03の全27件（UT-020～031/IT-013～027）の先行コード配置完了。Phase 1自動テスト58/117。Viewer crate・製品API・観測境界未実装、未接続・未コンパイル・未実行、カバレッジ未計測。次はRV-04-04（Stage・CP・Dirty Flag・幾何・カメラ・断面のUT/IT）。
+
 ## 6. Stage表示・表示状態・CP選択テスト（RV-03-05 承認済み）
 
 対象: RV-01-01/02/08～12/15/17～18、暫定設計第4・7～9章、RV-02-04/21～25/32/37。実際のGL描画、カメラ/断面の幾何演算詳細、色や操作感の評価は後続の対応テストとする。
