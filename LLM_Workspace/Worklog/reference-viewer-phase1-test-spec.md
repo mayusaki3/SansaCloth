@@ -212,6 +212,16 @@ R1～Rnはテスト内の要求識別子。置換可能とは、後続要求が�
 
 panic=abort等の捕捉不能異常の復旧を本テストの成功条件に含めない。本番Solverの自動復旧を規定しない。実際のGL描画やWindows終了操作は実機テストの対象とし、本章では状態遷移、通知、実行順序と結果採用を検証する。
 
+#### 5.2.1 Worker通信テスト実装配置（RV-04-03-C）
+
+- [worker_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs) にIT-013～016を先行配置。IT-013はBasic/GSR混在の保持3要求について実Execute送信、専用ThreadId、実行開始/終端の非重複を照合し、Workerが終端送信済みでもGUI未受信なら次送信不可を検証。IT-014はBasic/GSR各1件の同一チャネル上Started/Progress/Completed、Strip順、Request/Case ID、終端1回、通知ごとの再描画要求、直接execute_caseの全Debug/CP/入力同値。IT-015はBasic先頭Stripの確定実行境界で保留し、GUIポーリングと登録が完了すること、空ポール時に再描画を追加しないことを確認。IT-016はR1保留中にR2/R3登録とR4によるFIFO内置換、実送信・実実行がR1/R4のみで、R1の7 StripすべてとR4の1 Stripが完了することを確認する。
+- 暫定Viewer内部API: ExecutionControllerがRequestManagerと1専用Worker/通信経路を所有。enqueue(request, pairwise_facts) -> Result<EnqueueEffect, ...>、dispatch_ready() -> Result<Option<u64>, ...>（実Execute送信、activeありならNone）、poll_notifications() -> Result<Vec<ReceivedNotice>, ...>（非ブロッキング受信・RequestManager.receive_noticeとpayload伝播、GUIによる送信は別のdispatch_ready）、begin_shutdown() -> Result<ShutdownEffect, ...>、join(&mut self) -> Result<(), ...>。正常停止後のチャネル切断は正常終了として扱う。ReceivedNoticeはnotification: WorkerNotification、effect: NoticeEffect。
+- WorkerNotificationはStarted { request_id }、Progress { request_id, progress: ProgressInfo }、Completed { request_id, result: ValidationCaseResult }、Cancelled { request_id }、Failed { request_id, failure: ... }、Stopped。ProgressInfoはStripStarted/StripCompleted { strip_id } その他必要な軽量進捗のみ（Debugや結果本体を含めない）。全通知は同一mpscチャネルで送る。通知送信成功ごとにWake（再描画要求アダプタ）を呼び、GUI pollingのみでは追加Wakeを発行しない。failure具体型は後続異常系ITで具体化する。
+- Viewerのテスト専用 `ExecutionController::spawn_with_test_hooks(wake: Arc<dyn Fn() + Send + Sync>, hooks: ExecutionTestHooks)` は実運用と同一のWorker/チャネル/GUI処理を使う。Workerの実行を模擬しない。hooksはDefault無介入、worker_event: Option<Box<dyn FnMut(WorkerTestEvent) + Send>>、command_sent: Option<Box<dyn FnMut(CommandObservation)>>。CommandObservationは実送信成功のExecute(id)/Shutdown。WorkerTestEventはRequestStarted { request_id, thread_id: ThreadId }（実行開始）、BeforeStrip/AfterStrip { request_id, strip_id }、TerminalSent { request_id }（同一チャネルへの実終端送信とWake後）。観測型はClone/Debug/PartialEq/Eq。観測呼出位置と通知は実事象に一致させ、架空のトレースを作らない。
+- BeforeStripは共通ケースAPIのStripStarted通知にてProgress送信・Wake・Continue決定後、実Solver呼出しに進む直前の同期点。AfterStripは実Solver返却・有限値検査成功後のStripCompleted通知に対応。現在のIT-015/016ではStrip実行を確定した境界を保留する（Solver内部の演算命令を直接停止する機構ではない）。既存Solverやreference側のcfg(test)フックをViewer本番依存に追加せず、既存任意コールバックで観測する。IT-017/018ではContinue確定後の協調中断を検証する予定。
+- 同期点はmpscを使用し、30秒のrecv_timeoutはデッドロック防止用で性能要件ではない。任意sleepなし。ゲートはテスト異常時も送信端破棄で解除可能、タイムアウトはテスト失敗。GUI/GL実ウィンドウとOS終了処理は実機対象。停止通知/通常joinの基本経路を利用し、詳細な異常/終了競合はIT-021～027で検証する。
+- 以上はテスト記述用の暫定内部境界。Viewer crate/製品実装未作成のため未接続・未コンパイル・未実行、カバレッジ未計測。次はIT-017～020（実行中置換、中断、旧終端競合）。
+
 ## 6. Stage表示・表示状態・CP選択テスト（RV-03-05 承認済み）
 
 対象: RV-01-01/02/08～12/15/17～18、暫定設計第4・7～9章、RV-02-04/21～25/32/37。実際のGL描画、カメラ/断面の幾何演算詳細、色や操作感の評価は後続の対応テストとする。
