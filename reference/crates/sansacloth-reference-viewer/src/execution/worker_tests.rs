@@ -67,8 +67,29 @@ enum Trace {
     Worker(WorkerTestEvent),
 }
 
-/// Transport probe with a single optional gate after the worker commits to
-/// executing a Strip, immediately before returning Continue to the case API.
+/// Test-only synchronization targets. BeforeTerminal is after the actual
+/// case outcome is fixed, but before the terminal is sent to the GUI.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Gate {
+    BeforeStrip { request_id: u64, strip_id: u64 },
+    BeforeTerminal { request_id: u64 },
+}
+
+impl Gate {
+    /// Matches an observed operation, not an artificial delay.
+    fn matches(self, event: &WorkerTestEvent) -> bool {
+        match (self, event) {
+            (Self::BeforeStrip { request_id: a, strip_id: x },
+                WorkerTestEvent::BeforeStrip { request_id: b, strip_id: y }) =>
+                    a == *b && x == *y,
+            (Self::BeforeTerminal { request_id: a },
+                WorkerTestEvent::BeforeTerminal { request_id: b }) => a == *b,
+            _ => false,
+        }
+    }
+}
+
+/// Transport probe with a single optional test-only gate.
 struct Harness {
     controller: ExecutionController,
     trace: Arc<Mutex<Vec<Trace>>>,
@@ -82,6 +103,11 @@ impl Harness {
     /// Starts the actual Worker with optional gate; dropping the sender
     /// releases a gate even if an assertion unwinds the test.
     fn spawn(gate: Option<(u64, u64)>) -> Self {
+        Self::spawn_at(gate.map(|(request_id, strip_id)| Gate::BeforeStrip { request_id, strip_id }))
+    }
+
+    /// Starts the same real Worker with a selected operation-boundary gate.
+    fn spawn_at(gate: Option<Gate>) -> Self {
         let trace = Arc::new(Mutex::new(Vec::new()));
         let (event_tx, event_rx) = mpsc::channel();
         let (wake_tx, wake_rx) = mpsc::channel();
@@ -94,14 +120,12 @@ impl Harness {
             worker_event: Some(Box::new(move |event: WorkerTestEvent| {
                 worker_trace.lock().unwrap().push(Trace::Worker(event.clone()));
                 let _ = event_tx.send(event.clone());
-                if let WorkerTestEvent::BeforeStrip { request_id, strip_id } = event {
-                    if gate == Some((request_id, strip_id)) {
-                        // A timeout or dropped sender releases the test gate.
-                        // Never indefinitely block teardown on a broken test.
-                        match release_rx.recv_timeout(GUARD) {
-                            Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => {},
-                            Err(mpsc::RecvTimeoutError::Timeout) => panic!("test gate timed out"),
-                        }
+                if gate.is_some_and(|target| target.matches(&event)) {
+                    // A dropped sender releases the gate during teardown.
+                    // A timeout is a test failure, not a successful release.
+                    match release_rx.recv_timeout(GUARD) {
+                        Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => {},
+                        Err(mpsc::RecvTimeoutError::Timeout) => panic!("test gate timed out"),
                     }
                 }
             })),
@@ -373,4 +397,184 @@ fn rv_p1_it_016_discarded_pending_requests_never_execute() {
         Trace::Worker(WorkerTestEvent::AfterStrip { request_id: 1, .. }))).count(), 7);
     assert_eq!(trace.iter().filter(|e| matches!(e,
         Trace::Worker(WorkerTestEvent::AfterStrip { request_id: 4, .. }))).count(), 1);
+}
+
+/// Verifies the exact before/after order of actual committed Strip calls.
+/// AfterStrip must be observed after a successful returned Debug, even when
+/// the StripCompleted callback returns Cancel and suppresses case completion.
+fn assert_strip_prefix(trace: &[Trace], id: u64, count: u64) {
+    let actual: Vec<_> = trace.iter().filter_map(|event| match event {
+        Trace::Worker(WorkerTestEvent::BeforeStrip { request_id, strip_id })
+            if *request_id == id => Some((true, *strip_id)),
+        Trace::Worker(WorkerTestEvent::AfterStrip { request_id, strip_id })
+            if *request_id == id => Some((false, *strip_id)),
+        _ => None,
+    }).collect();
+    let expected: Vec<_> = (0..count).flat_map(|strip| [(true, strip), (false, strip)]).collect();
+    assert_eq!(actual, expected, "actual Strip execution for request {id}");
+}
+
+/// Requires precisely one actual cancellation terminal with no normal result.
+fn cancelled(notices: &[ReceivedNotice], id: u64) {
+    use super::CancelReason;
+    let terminals: Vec<_> = notices.iter().filter(|n| is_terminal(&n.notification, id)).collect();
+    assert_eq!(terminals.len(), 1);
+    let terminal = terminals[0];
+    assert!(matches!(&terminal.notification,
+        WorkerNotification::Cancelled { request_id } if *request_id == id));
+    assert_eq!(terminal.effect,
+        NoticeEffect::Cancelled { request_id: id, reason: Some(CancelReason::Replacement) });
+}
+
+/// Completes a committed Strip then checks the next cancellation boundary.
+/// The gate is after the Continue decision so the in-flight Strip must run.
+fn assert_replacement_at_strip(basic: bool, strip_id: u64) {
+    let mut h = Harness::spawn(Some((1, strip_id)));
+    h.enqueue(request(1, basic), &[]);
+    assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+    h.wait_event(|e| matches!(e, WorkerTestEvent::BeforeStrip { request_id: 1, strip_id: s } if *s == strip_id));
+    let effect = h.enqueue(request(2, !basic), &[1]);
+    assert_eq!(effect.cancel_running, Some(1));
+    assert!(effect.discarded_ids.is_empty());
+    assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+    assert!(!h.trace().iter().any(|e| matches!(e,
+        Trace::Worker(WorkerTestEvent::AfterStrip { request_id: 1, strip_id: s }) if *s == strip_id)));
+    h.release_gate();
+
+    // Even after the terminal has actually been sent, dispatch waits until
+    // its receipt by GUI. Cancellation cannot release the slot by itself.
+    h.wait_event(|e| matches!(e, WorkerTestEvent::TerminalSent { request_id: 1 }));
+    assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+    cancelled(&h.receive_terminal(1), 1);
+    assert_eq!(h.controller.dispatch_ready().unwrap(), Some(2));
+    completed(&h.receive_terminal(2), 2, request(2, !basic).case);
+    assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+
+    let trace = h.shutdown();
+    assert_executed(&trace, &[1, 2]);
+    assert_strip_prefix(&trace, 1, strip_id + 1);
+    assert_strip_prefix(&trace, 2, if basic { 1 } else { 7 });
+}
+
+/// RV-P1-IT-017: First or middle Basic Strip completes, no later Strip runs.
+#[test]
+fn rv_p1_it_017_basic_cooperative_replacement() {
+    for strip_id in [0, 3] {
+        assert_replacement_at_strip(true, strip_id);
+    }
+}
+
+/// RV-P1-IT-018: GSR cannot interrupt its one committed Strip. At the
+/// returned Strip boundary the obsolete request is cancelled, not adopted.
+#[test]
+fn rv_p1_it_018_gsr_cooperative_replacement() {
+    assert_replacement_at_strip(false, 0);
+}
+
+/// Each replacement condition is independently false, all others satisfied.
+fn incomplete_replacement_facts() -> [ReplacementFacts; 7] {
+    [
+        ReplacementFacts { purpose_fully_replaced: false, ..facts(true) },
+        ReplacementFacts { result_fully_replaced: false, ..facts(true) },
+        ReplacementFacts { complete_input: false, ..facts(true) },
+        ReplacementFacts { depends_on_prior_result: true, ..facts(true) },
+        ReplacementFacts { requires_individual_execution: true, ..facts(true) },
+        ReplacementFacts { requires_result_retention: true, ..facts(true) },
+        ReplacementFacts { has_other_dependents: true, ..facts(true) },
+    ]
+}
+
+/// RV-P1-IT-019: Every failed complete-replacement condition preserves the
+/// running request and its result, even though a new request is queued.
+#[test]
+fn rv_p1_it_019_ineligible_replacement_continues_running_request() {
+    for basic in [true, false] {
+        for premise in incomplete_replacement_facts() {
+            let mut h = Harness::spawn(Some((1, 0)));
+            h.enqueue(request(1, basic), &[]);
+            assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+            h.wait_event(|e| matches!(e,
+                WorkerTestEvent::BeforeStrip { request_id: 1, strip_id: 0 }));
+            let effect = h.controller.enqueue(request(2, !basic), |earlier, later| {
+                assert_eq!((earlier.id, later.id), (1, 2));
+                premise
+            }).expect("later request accepted");
+            assert_eq!(effect.cancel_running, None);
+            assert!(effect.discarded_ids.is_empty());
+            assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+            h.release_gate();
+
+            h.wait_event(|e| matches!(e, WorkerTestEvent::TerminalSent { request_id: 1 }));
+            assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+            completed(&h.receive_terminal(1), 1, request(1, basic).case);
+            assert_eq!(h.controller.dispatch_ready().unwrap(), Some(2));
+            completed(&h.receive_terminal(2), 2, request(2, !basic).case);
+            let trace = h.shutdown();
+            assert_executed(&trace, &[1, 2]);
+            assert_strip_prefix(&trace, 1, if basic { 7 } else { 1 });
+            assert_strip_prefix(&trace, 2, if basic { 1 } else { 7 });
+        }
+    }
+}
+
+/// Requires an actual Completed payload that the GUI correctly did not
+/// adopt. A real result is not equivalent to a displayed result.
+fn discarded_completion(notices: &[ReceivedNotice], id: u64, case: CaseDescriptor) {
+    let terminals: Vec<_> = notices.iter().filter(|n| is_terminal(&n.notification, id)).collect();
+    assert_eq!(terminals.len(), 1);
+    let terminal = terminals[0];
+    assert_eq!(terminal.effect, NoticeEffect::DiscardedCompleted { request_id: id, case });
+    let WorkerNotification::Completed { result, .. } = &terminal.notification else {
+        panic!("expected actual obsolete Completed, not synthetic cancellation");
+    };
+    assert_eq!(result.input.case, case);
+}
+
+/// RV-P1-IT-020: Fix the race order using operation observations instead
+/// of delays. A completed old case may be superseded before its terminal
+/// is sent, after send but before receipt, or after legitimate receipt.
+#[test]
+fn rv_p1_it_020_terminal_race_cannot_overwrite_replacement() {
+    for basic in [true, false] {
+        for timing in 0..3 {
+            let gate = (timing == 0).then_some(Gate::BeforeTerminal { request_id: 1 });
+            let mut h = Harness::spawn_at(gate);
+            let old_case = request(1, basic).case;
+            let new_case = request(2, !basic).case;
+            h.enqueue(request(1, basic), &[]);
+            assert_eq!(h.controller.dispatch_ready().unwrap(), Some(1));
+
+            if timing == 0 {
+                h.wait_event(|e| matches!(e, WorkerTestEvent::BeforeTerminal { request_id: 1 }));
+                assert!(!h.trace().iter().any(|e| matches!(e,
+                    Trace::Worker(WorkerTestEvent::TerminalSent { request_id: 1 }))));
+                assert_eq!(h.enqueue(request(2, !basic), &[1]).cancel_running, Some(1));
+                assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+                h.release_gate();
+            } else {
+                h.wait_event(|e| matches!(e, WorkerTestEvent::TerminalSent { request_id: 1 }));
+                if timing == 2 {
+                    // Legitimate prior adoption; the new request has not yet
+                    // been accepted. It will subsequently replace the display.
+                    completed(&h.receive_terminal(1), 1, old_case);
+                    assert_eq!(h.enqueue(request(2, !basic), &[1]).cancel_running, None);
+                } else {
+                    // Terminal is in the channel, but GUI has not received it.
+                    assert_eq!(h.enqueue(request(2, !basic), &[1]).cancel_running, Some(1));
+                    assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+                }
+            }
+
+            if timing != 2 {
+                discarded_completion(&h.receive_terminal(1), 1, old_case);
+            }
+            assert_eq!(h.controller.dispatch_ready().unwrap(), Some(2));
+            completed(&h.receive_terminal(2), 2, new_case);
+            assert_eq!(h.controller.dispatch_ready().unwrap(), None);
+            let trace = h.shutdown();
+            assert_executed(&trace, &[1, 2]);
+            assert_strip_prefix(&trace, 1, if basic { 7 } else { 1 });
+            assert_strip_prefix(&trace, 2, if basic { 1 } else { 7 });
+        }
+    }
 }
