@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-02先行テスト作成完了（31/31件、未実行、RV-04-03へ）
+現在工程: RV-04-03-A（FIFO・置換UT-020～025先行作成済み、結果採用UTへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -394,3 +394,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - IT-009はBasic 3 Strip位置×3非有限値の9変種、IT-010はGSR 3変種、IT-011は正常3 Strip後の固有NaNペイロード・符号付きゼロの原本保持1変種、IT-012はBasic/GSRの既存Solver配列長assertを局所入力コピーで実際に発生させる4変種。合計17変種。異常Debug返却後の有限値検査で停止し、異常Stripの正常完了通知および後続実行・集約を行わないことを検査する。panic時には当該StripのDebug未返却を後処理/通知の不発生で確認する。
 - テストのみのbefore_solve/after_solveフックおよび所有する異常Stripと診断情報の契約を暫定テスト仕様第4.3.2節に追記（コミット ff64e7619f094156c23a671348284d0629ed2d7b、blob b2e408ea0ead96d4885d06bc0a806f3a3d2689b8）。本番Solver内部・assert・公開Solver API・既存snapshot・CIは未変更。Workerのpanic捕捉・通知・復旧およびGPU転送禁止は後続工程で検証する。
 - RV-04-02先行テストコード31/31（UT19件、IT12件）作成完了、Phase 1自動テスト31/117。validation/mod.rs・製品API・観測境界未作成のため未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。Windows追加ビルドなし。HLDocS正式文書化保留。次はRV-04-03（Worker・要求管理UT/ITの先行作成、暫定テスト仕様第5章）。
+
+## RV-04-03-A FIFO・要求置換テスト先行作成（2027-01-02）
+- 利用者OKによりUT-020～025を `reference/crates/sansacloth-reference-viewer/src/execution/request_tests.rs` に登録（コミット 6a64cdaba9736548cb089b6e2ad0463924231ccd、blob d694a9533cfe5c9e209bbb30a6e2303d70293ba2）。暫定テスト仕様第5.1節（blob b2e408ea0ead96d4885d06bc0a806f3a3d2689b8）、暫定設計第2/6章（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Workspace（blob 5bc873bf5438e6c26ebd1da2779290de65df5c6e）、共通実行テスト（blob 29491743bfc33937e3270df41c9ecd1c426aca68）を参照。
+- FIFO空/単数/複数、R1保持とR2/R3→R4待機内置換、保持必須要素1件/複数、7条件の独立否定＋正対照、4待機要素の非空15部分集合、実行中置換8条件×待機破棄有無16変種を検査。中断フラグ設定とactive解放は別。要求組ごとの事実入力と実際の置換判定を区別し、汎用依存グラフや公開置換APIを追加しない。暫定内部契約をテスト仕様第5.1.1節に記録（コミット 563c842a3774e0f1dddbf24395e1f1270544ddaa、blob 3cc500d58e1a76d8a8850710a841046c5ec085cd）。
+- RV-04-03先行テスト6/27（UT12、IT15のうちUT-020～025）、Phase 1自動テスト37/117。Viewer crate/実行管理モジュールは未作成、Workspace未変更、未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。次はRV-04-03-B（UT-026～031 結果採用・終端・中断フラグ・終了）。既存Solver・CI・正式HLDocS文書化は未変更。Windows追加作業なし。
