@@ -399,6 +399,26 @@ RV-04-04先行コード28/53、Phase 1自動テスト86/117。Viewer crate/製�
 | RV-P1-UT-057 | 初回結果採用、ケース/Stage/再計算/パネル変更を順に実行 | 初回のみ自動Fit。以後は明示Fit/カメラ操作を除き状態を保持 |
 | RV-P1-UT-058 | 異なる表示領域寸法・DPIで既知の投影点とPicking位置を照合 | 縦横比、論理ピクセルへの変換、領域オフセットが一致。3D投影と2D断面座標変換は別。無効領域を正常投影扱いしない |
 
+#### 7.1.1 カメラ・座標変換テスト実装（RV-04-04-E）
+
+- [camera_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/display/camera_tests.rs) にUT-053～058を先行配置する。既知座標・独立計算式と先行ViewerState/Stage fixtureを使用し、Solver実行、GL/実ウィンドウ、snapshot変更を行わない。既存CameraState/SectionStateとCP Picking契約を維持する。
+- UT-053は透視/平行投影について注視点中央、±X/±Y方向、異なる深度での縮尺、カメラ背後点の除外を確認する。既知の縦FOV 90度、平行投影高さ4m、800×400論理pixel、原点(24,40)を用い、独立期待pixelとCPU投影・描画向け同一行列から算出したpixelの双方を比較する。GPUへの実行列転送・texture上下方向は後続IT/WT。
+- UT-054は両投影についてOrbitの注視点/距離維持、正yaw 90度、pitch操作と極付近の有限有効基底、カメラ平面内Panでeye/target相対位置維持、ズーム拡大/縮小と不正倍率拒否を検査する。マウスドラッグの感度や符号変換、ズーム限界・極付近の制限角は実描画で評価する。
+- UT-055は両投影×6方向。視点名は注視点から見たカメラ位置の±軸（視線は反対向き）とし、水平視点up=+Y、+Y視点up=-Z、-Y視点up=+Zを暫定具体化する。注視点/距離/投影を保持し、上・右方向の画面対応とY方向での非退化を確認する。向きのユーザー操作感は後続評価。
+- UT-056は両投影×横長/縦長の既知8頂点範囲、空/非有限入力拒否、単一点Fitの有限性、および両投影×Basic/GSRのBodyと現在Stage Cloth全CPのFit、選択CP注視を検査する。画面内に収まることを条件とし具体余白・Fit距離・near/far数値を固定しない。未選択時は注視なし。入力Arc・全Debug/CP原本不変を照合する。
+- UT-057はBasic/GSRそれぞれ、明示的な初回正常結果採用と有効領域で自動Fitを確認し、その後のユーザーPan、Stage変更、同一/異Case採用、領域変更/片側非表示・再表示でカメラ保持、明示Fitが引き続き可能であることを検査する。先行ViewerState::newは自動Fit済みの境界と区別する。領域未確定時の実初回起動処理は後続Application/WT。
+- UT-058は横長/縦長/正方形の3領域×DPI1/1.25/2、非ゼロ領域原点。独立期待pixel、描画行列、Picking位置、物理pixel変換と2D平面の別座標変換を比較する。ゼロ/負/非有限寸法、非有限原点、不正DPIを正常投影扱いしない。物理寸法が整数となる試験値を用い、非整数サイズの丸め・実FBOテクスチャ方向は後続描画検証で具体化する。
+
+テスト記述用の暫定内部境界:
+
+- CameraState/CameraProjectionは先行第6.2.1節の型を維持（ProjectionはCopy/Debug/PartialEq/Eq、CameraStateはClone/Debug/PartialEq）。ViewportはCopy/Debug/PartialEq、origin_px/size_px: DVec2（GUI全体の論理pixelで左上原点・下向きY）、pixels_per_point: f64。有効な有限正寸法・DPIを前提とし、framebuffer_size_px() -> Option<[u32;2]>、framebuffer_to_logical_px(local_physical_px: DVec2) -> Option<DVec2>は局所左上基準の物理pixelを論理pixelへ戻す。OpenGLの下原点との差は描画境界で変換し二重DPI変換を行わない。
+- camera_mapping(&CameraState, Viewport) -> Option<CameraMapping>は描画用f64 view_projection: DMat4と論理pixel投影条件を共通化する。project(world: DVec3) -> Option<ProjectedPoint>はlogical_px: DVec2、depth_m: f64（正のカメラ空間距離、小さいほど手前）を返す。行列のclip x/y/wと画面座標が対応し、カメラ背後点/無効領域は正常Picking対象にしない。実GPU投影の深度範囲・clipping詳細はIT/WTへ引継ぐ。
+- orbit_camera(&mut CameraState,yaw_rad,pitch_rad)、pan_camera(&mut CameraState,delta_m: DVec2)、zoom_camera(&mut CameraState,factor: f64)、apply_view_preset(&mut CameraState,ViewDirection)、fit_camera(&mut CameraState,&[DVec3],Viewport) -> boolは実変更/有効操作の内部境界。yawは+Y周り右手系、Panはカメラ右/上方向のm単位移動（入力デバイスの符号/感度は別）、倍率>1は拡大、ViewDirectionはPositiveX/NegativeX/PositiveY/NegativeY/PositiveZ/NegativeZ。無効なFit・ズーム入力は元状態を保持しfalseとする。単一点も有限の有効カメラ状態を作り、具体距離は固定しない。
+- ViewerState::fit_current(Viewport) -> boolはBody表示メッシュと現在Stageの全Cloth CPを対象、focus_selected_cp() -> boolは選択実CPの現在Stage位置に注視。from_first_result(result,camera,section,panels,Viewport) -> Result<ViewerState,...>は最初の正常採用結果について有効領域で自動Fitした状態を構築する内部境界。後続adopt_result/set_stage/set_panelsは自動Fitしない。ViewerState::new（既に設定済み状態）、採用手順、既存Solverと表示派生の分離を変更しない。
+- section_to_logical_px(&SectionState,Viewport,plane_m: DVec2) -> Option<DVec2>は2D平面点の画面変換。pan_mを表示中心に対応する平面内m座標とし、metres_per_logical_pixelで等方変換、画面Yのみ反転する暫定規則。3D camera_mappingを使わない。断面幾何/2D Pan・Fit操作は第7.2節以降で具体化する。試験の数値誤差許容値1e-10（カメラ基底/座標）・1e-8（論理pixel）は比較用で製品の表示精度/判定半径ではない。
+
+RV-04-04先行コード34/53、Phase 1自動テスト92/117。Viewer crate/製品実装/mod.rs未作成、未接続・未コンパイル・未実行・カバレッジ未計測。次はUT-059～064（断面座標・投影・許容誤差）。
+
 ### 7.2 断面座標・投影・許容誤差
 
 | テスト番号 | 前提・操作 | 期待結果（全変種が成立してPASS） |
