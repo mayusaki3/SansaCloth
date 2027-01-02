@@ -46,7 +46,7 @@ fn case(basic: bool, gravity: GravityCase) -> CaseDescriptor {
 /// independently distinguishable finite Stage arrays. Support and Final
 /// support intentionally differ; this is a field-mapping oracle, not a
 /// physical solver solution. Coordinates are metres, gravity is m/s².
-fn fixture(basic: bool, gravity: GravityCase) -> ValidationCaseResult {
+pub(super) fn fixture(basic: bool, gravity: GravityCase) -> ValidationCaseResult {
     let input = generate_input(&case(basic, gravity)).expect("valid fixture input");
     let mut input = input.as_ref().clone();
     for strip in &mut input.strips {
