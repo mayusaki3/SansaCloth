@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-04-D（共有状態・表示連動IT-028～034先行作成済み、カメラUTへ）
+現在工程: RV-04-04-E（カメラ・座標変換UT-053～058先行作成済み、断面座標UTへ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -444,3 +444,8 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKによりIT-028～034を `reference/crates/sansacloth-reference-viewer/src/display/integration_tests.rs` に登録（コミット 05cb2d73af2c9f5c077e47e8cf5e1c294c947046、blob 2c2663767599efedbff315065ed0d0bfdb3d9dab）。暫定テスト仕様（blob 6a5b92cf9f1ee6c29372ce8242c93edb9e9b4345）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行Stage/CP/Dirty Flag/Workerテストを参照。
 - 実共通ケース結果と実Worker/GUI採用経路、Applicationの表示操作と実更新処理、3D/2D Projection/Inspectorの提出直前payloadを観測する結合テスト。全Stage連動、実マーカークリック、同一Case再計算・旧Completed不採用・別Case採用、非表示中更新保留、個別依存更新、異常診断保持と正常描画経路からの除外、表示項目の独立ON/OFF・未取得値を検査する。別CaseのFailedは直前正常採用結果と診断を分離する暫定契約。外部GL/Painter提出のみテストsinkに代替予定、CPU派生や結果採用は模擬しない。実Worker/実GLは現時点で未実行。
 - 暫定Application/観測境界を第6.4.1節へ記録（コミット 17cd7fe0ac1256508316e9591bf5524e04d81082、blob c2ae60609a8056b60df18a23d5dfd23874ba37b8）。RV-04-04先行テスト28/53、Phase 1自動テスト86/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-E（カメラ・座標変換UT-053～058）。
+
+## RV-04-04-E カメラ・座標変換テスト先行作成（2027-01-02）
+- 利用者OKによりUT-053～058を `reference/crates/sansacloth-reference-viewer/src/display/camera_tests.rs` に登録（コミット 7f548c43db86fc69fc28feed3b58ecbf5291bd0c、blob d48683f0da1aad6070f561e4c69683674b139ada）。暫定テスト仕様（blob c2ae60609a8056b60df18a23d5dfd23874ba37b8）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、先行CP選択/表示連動テストを参照。
+- 透視/平行投影の独立座標解・同一描画行列/CPU Picking、Orbit/Pan/ズーム、六方向視点と極のup、Body/現在Stage Cloth Fit・選択CP注視、初回のみ自動Fit、領域/原点/DPI変換と無効入力拒否を検査。視点名、極のup、右手系yaw、2D pan中心、論理/物理pixel規約を暫定内部契約として具体化。実描画の感度・余白・DPI丸め・FBO上下・深度詳細は後続評価とし、合成fixtureを使いSolverを実行しない。
+- 第7.1.1節へ暫定契約を記録（コミット 5357d1eefe7327ebf2a5964eea2c400c847d3c2f、blob ce1e6a7135ceae2eee5a007f3d8be508dd3fb9ec）。RV-04-04先行テスト34/53、Phase 1自動テスト92/117。Viewer crate/製品API/接続モジュール未作成、未コンパイル・未実行、新規合格件数0、カバレッジ未計測。既存Solver・Workspace・CI・正式HLDocS文書化未変更、Windows追加作業なし。次はRV-04-04-F（断面座標・投影・許容誤差UT-059～064）。
