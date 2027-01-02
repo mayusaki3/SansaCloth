@@ -171,6 +171,14 @@ R1～Rnはテスト内の要求識別子。置換可能とは、後続要求が�
 | RV-P1-UT-030 | 要求ごとの中断フラグを切り替え、次要求の開始と比較 | 当該要求だけが対象。前要求の中断状態を次要求へ引き継がない。置換中断と終了中断を区別 |
 | RV-P1-UT-031 | 終了受付後に新規要求、待機要求、実行中要求が存在 | 新規受付を停止し待機要求を破棄。実行中要求は終了用中断処理へ渡し、新規実行は開始しない |
 
+#### 5.1.1 FIFO・置換テスト実装配置（RV-04-03-A）
+
+- [request_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/execution/request_tests.rs) にUT-020～025を先行配置する。暫定設計第2章のViewer側execution責務に従い、将来の execution.rs から cfg(test) で接続する。現時点の既存WorkspaceにViewer crateを追加せず、Solver/GUI/スレッドを起動しない。
+- UT-020は空・1件・複数の非置換要求、UT-021は実行中R1保持・FIFO内R2/R3をR4で完全置換、UT-022は1件/複数の保持必須要求を残す2変種。UT-023は7つの必要条件を各1項目だけ不成立とした7変種と全成立の対照1件。UT-024は4待機要素の非空部分集合15変種を除去して残存FIFO順/新規末尾を検査する。UT-025は実行中の全成立/各条件不成立8変種×待機破棄有無2変種（16）で、実行中断フラグと待機破棄を独立確認する。テスト用IDは一意だが非昇順も使用し、登録順をID順と混同しない。
+- 暫定内部契約: Request { id: u64, case: CaseDescriptor }、RequestManager::default()、enqueue(request, pairwise_facts) -> Result<EnqueueEffect, ...>、pending_count() -> usize、dispatch_next() -> Option<DispatchedRequest>。EnqueueEffectは discarded_ids: Vec<u64>（旧FIFO順に破棄したID）、cancel_running: Option<u64>。DispatchedRequestはrequest、当該要求専用cancel: Arc<AtomicBool>。実行中断要求を設定してもactive slotは解放しない。finish_active(id) -> bool は照合済み終端を受けた後の内部active bookkeeping境界として使用し、テストでは実際の通知処理の代用に限定する。UT-026～031およびITで通知照合・終端・停止を検証する。正常結果を仮造しない。
+- ReplacementFacts（Copy/Cloneを想定）には purpose_fully_replaced、result_fully_replaced、complete_input、depends_on_prior_result、requires_individual_execution、requires_result_retention、has_other_dependents の7真偽値を保持。前3項目がtrue、後4項目がfalseの場合のみ置換可能。pairwise_factsは既存候補と到着要求の組に対して読み取り専用の条件事実を返す内部境界（例: FnMut(&Request, &Request) -> ReplacementFacts）。テストでは明示した条件を渡すが、判定・FIFO除去・中断処理は製品側で行う。実運用は承認済みのPhase 1独立再計算の範囲で事実を構成し、汎用依存グラフや任意の公開置換制御APIを追加しない。R2/R3相互には置換成立せずR4だけが両者を完全置換する条件を表現できる。
+- 上記名称・境界はテスト記述用暫定決定。未接続・未コンパイル・未実行、カバレッジ未計測。次はUT-026～031（結果採用・終端・中断フラグ・終了）とIT-013～027。
+
 ### 5.2 Worker・GUI間通信および協調中断（結合）
 
 実行順序の検証にはテスト用同期点・チャネル・呼出記録等を利用し、任意のsleep時間やCPU速度に基づく成功判定を避ける。テストの停止防止用タイムアウトは性能要件とは区別する。Worker内の共通ケース実行APIは第4章の仕様を前提とする。通知名は仮称。
