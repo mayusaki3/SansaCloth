@@ -231,6 +231,15 @@ panic=abort等の捕捉不能異常の復旧を本テストの成功条件に含
 - BeforeStripはContinue確定後、AfterStripは返却Debugの有限値検査成功後、StripCompletedでCancelを返す場合にも観測する。Solver内部処理を直接保留するものではなく、実行確定と協調中断の境界を検証する。異常注入やSolverアルゴリズム変更なし。実描画の上書き防止は採用効果を確認する本テストに加え後続表示側で検証する。
 - IT-017～020の計23変種。Viewer crate/製品API/テスト境界未実装、未接続・未コンパイル・未実行、カバレッジ未計測。次はIT-021～023（Worker異常・復旧）、その後IT-024～027（Worker終了・競合）。
 
+#### 5.2.3 Worker異常・復旧テスト実装（RV-04-03-E）
+
+- [worker_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/execution/worker_tests.rs) にIT-021～023を追記。IT-021はBasic/GSR各系統の実協調中断と、入力生成・入力検証・Query準備・Strip実行・非有限結果の5分類の計12変種。異常終端1回、Request ID・分類・診断原本の保持、失敗要求の自動再試行なし、同一Workerで次の正常要求を実行することを検査する。
+- Viewer専用のcfg(test)境界としてWorkerTestHooksのcase_failure（Option<Box<dyn FnMut(&Request) -> Option<ExecutionFailure> + Send>>）を使用する。Started後の要求内panic捕捉範囲で、明示的に指定された異常要求のみ型付き失敗を返し、通常時は実共通ケースAPIを呼ぶ。非有限値の診断原本は実正常ケースのStrip Debugを取得してNaNビット列・負のゼロを注入し、通知伝播時のビット保存を検査する。異常の検出そのものは先行の共通ケースIT-006～012で検証対象とし、本項では偽の正常結果を返さない。
+- WorkerFailure::Case(ExecutionFailure) / Panic { message }を区別する。IT-022はBasic/GSRの2変種。既存実行APIのBeforeStripコールバック内でpanicを起こし、要求単位の捕捉とFailed通知、未返却のStrip結果・StripCompleted通知を生成しないこと、同一Workerによる次要求実行を検査する。Solver内部のassertion経路は先行IT-012の対象であり、このテストで代替しない。
+- IT-023はBasic/GSRの2変種。正常ケース計算後、終端送信前のBeforeTerminal観測境界（要求単位のpanic捕捉範囲外）でWorkerスレッドをpanic終了させる。実チャネル送信端の破棄とJoinHandleの終了を観測し、正常終端の捏造なし、TransportError::WorkerDisconnected { active_request_id: Some(id) }、fault状態での新規受付/送信拒否、自動再生成・再試行なしを検査する。OSプロセス異常終了の試験ではない。
+- 暫定内部契約としてExecutionController::worker_is_finished() -> bool、worker_thread_id() -> Option<ThreadId>、is_faulted() -> bool、restart_worker()を用いる。手動再生成では旧終了ハンドルをjoinして新Workerを生成し、旧要求を再送せず、新規要求を受理する。旧異常注入フックは継承せずGUI用Wake境界を維持する。ReceivedNoticeはテストでDebug表示可能とする。同期は既存mpscゲートと期限付きスレッド終了観測を使う。これらは暫定内部API名であり、製品公開APIの追加決定ではない。
+- 計16変種。Viewer crate・製品API・観測境界未実装、未接続・未コンパイル・未実行、カバレッジ未計測。次はIT-024～027（Worker終了・競合）。
+
 ## 6. Stage表示・表示状態・CP選択テスト（RV-03-05 承認済み）
 
 対象: RV-01-01/02/08～12/15/17～18、暫定設計第4・7～9章、RV-02-04/21～25/32/37。実際のGL描画、カメラ/断面の幾何演算詳細、色や操作感の評価は後続の対応テストとする。
