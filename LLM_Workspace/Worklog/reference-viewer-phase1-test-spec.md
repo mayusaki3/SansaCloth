@@ -268,6 +268,24 @@ panic=abort等の捕捉不能異常の復旧を本テストの成功条件に含
 | RV-P1-UT-037 | f64原本から3D/2D表示派生データを生成して再生成 | 元の入力・全Stage結果はf64のまま変更されない。断面演算はf64、GPU/画面描画用変換のみにf32を使用。表示丸めが原本に逆流しない |
 | RV-P1-UT-038 | 正常ケース結果、Cancelled、Failed（NaN/Inf診断原本を含む）を表示用データ受付境界へ渡す | 正常結果のみ正常表示用データを生成できる。異常原本を診断用に保持し、不正座標を正常描画用データへ流さない。異常を正常結果へ変換しない |
 
+#### 6.1.1 Stage表示・原本と派生データのテスト実装（RV-04-04-A）
+
+- [stage_tests.rs](../../reference/crates/sansacloth-reference-viewer/src/display/stage_tests.rs) にUT-032～038を先行配置する。Basic（7 Strip・各21 CP）/GSR（1 Strip・9 CP）の既存共通生成入力からローカルコピーを作成し、Stageごとに判別できる有限座標と支持判定の異なる合成Debugを構成する。入力CP識別、Bodyメッシュ、重力条件は保持し、物理計算結果の妥当性を判定するfixtureではない。Solver呼出し・GL・snapshot変更なし。UTの準備にgenerate_inputを使うため、接続後は先行入力生成テストも通る必要がある。
+- UT-032は両系統×7 Stageについて位置配列の値と借用元の同一性、Strip/CP対応を検査。UT-033は各Stageに対応するSupport/Final付帯情報のみを取得し、入力属性をSolver由来情報と分ける。UT-034は初期入力Contact/SurfaceReferenceとFinal面情報を分離し、未取得Noneと取得済みゼロ離隔Some(0.0)・ゼロ成分を区別する。存在しないStable IDの選択情報を生成しない。
+- UT-035は両系統×7 Stageについて世界座標Bodyメッシュの頂点/三角形と、実CP・Strip内隣接線分のみからなるClothを独立照合する。順序・個数・座標・IDを検査し、Strip間接続、架空CP、Cloth面生成、平滑化を行わない。UT-036は両系統×重力ON/OFF×7 Stageの選択CP座標、入力Anchor、取得済み支持・法線・離隔、入力重力ベクトルを検査。重力OFFは表示用方向なし（None）、ONは入力のm/s²ベクトルを保持し、この境界で正規化しない。
+- UT-037は両系統の全Stageを正順/逆順で生成し、f32で区別不能な座標を原点差引き後のf64投影では区別できること、GPU・2D画面描画境界でのみf32へ変換することを検査。入力全体・全Debug・CP対応・初期座標の負のゼロを再生成前後で照合し、原本の値と型を維持する。断面交差自体は後続第7章の幾何UT、画面座標・GPU実転送は後続IT/WT。
+- UT-038は両系統についてAdoptCompleted、Cancelled、DiscardedCompleted、Failed（Final座標x/離隔それぞれNaN/+Inf/-Infの6種）、捕捉panicをGUI受信境界の型付き通知として投入する。正常採用結果のみ正常表示へ進み、失敗・不採用結果は正常geometryを持たない。異常StripのCP対応・診断分類/対象・異常値ビット（NaN payload含む）と他の全Debug値を保存する。実異常検出/Worker伝送は先行UT-017～019/IT-009～012/021～023、実GPU非転送は後続WTで検証対象。
+
+テスト記述用の暫定内部境界（Viewer公開APIを追加する決定ではない）:
+
+- `Stage` はInitial/Support/Bridge/GravityResponse/ConformityResponse/CollisionResponse/Final（Copy/Debug/PartialEq/Eq）。`stage_view(&ValidationCaseResult, Stage) -> StageView<'_>` はcase、stage、入力Body参照、Strip別のstrip_id、points（&[ControlPointIdentity]）、input（&ReferenceSurfaceSolverInput）、positions_m（&[DVec3]）、Optionのsupport/surface_references/surface_positions_m/surface_normals/separation_m配列参照を持つ。SupportとInitialは同一位置配列を借用し、supportはSupport/Final、残りの面結果はFinalのみ。入力Anchor/Contact/SurfaceReferenceは常に入力事実として区別して参照できる。原本変更・全Stage位置の重複コピーなし。
+- `derive_geometry(&StageView) -> DisplayGeometry` はbody（positions_m: Vec<DVec3>、triangles: Vec<[usize;3]>）とcloth（points: 実ControlPointIdentity＋position_m: DVec3、segments: Vec<[usize;2]>）を分離する。線分の添字はcloth.points内、各Stripの隣接CPのみを結ぶ。Cloth面は定義しない。Bodyの表示メッシュは既に世界座標であるため再度姿勢変換しない。
+- `inspect_point(&StageView, stable_id: u64)` はOptionの選択CP表示情報。identity、position_m、input_anchor、input_contact、input_referenceと取得済みsupport/surface_reference/surface_position_m/surface_normal/separation_m、gravity_m_per_s2（後者6項目はOption）を区別する。CaseはStageViewで限定する。表示マーカーと数値の根拠であり、具体色・線幅・法線表示長・画面描画方式を固定しない。
+- `project_positions_f64(&[DVec3], origin: DVec3, u: DVec3, v: DVec3) -> Vec<DVec2>` は平面内座標の純計算境界（単位直交軸を前提）。`positions_for_gpu(&[DVec3]) -> Vec<Vec3>`、`positions_for_screen(&[DVec2]) -> Vec<Vec2>` は描画直前の変換境界であり、後者はスクリーン変換全体を意味しない。座標変換を原本に逆流させない。
+- `accept_display_notice(ReceivedNotice) -> DisplayAdmission` は先行NoticeEffectに従う所有権受渡し境界。Ready(ValidationCaseResult)、Cancelled、Failed(WorkerFailure)、Ignored（不採用等）を区別する。正常geometryの入口はReadyの結果に限定し、診断原本はFailedの型付きpayloadに保持する。別途のSolver検証結果採用ルールを変更しない。
+
+RV-04-04先行コード7/53（UT-032～038）、Phase 1自動テスト65/117。Viewer crate/製品実装/mod.rs未作成、未接続・未コンパイル・未実行、カバレッジ未計測。次はUT-039～048（CP選択・共有表示状態）。
+
 ### 6.2 CP選択・共有表示状態（単体）
 
 CP識別はCase識別＋Stable IDとし、表示用点に新たなStable IDを付与しない。スクリーン距離は論理ピクセル単位。判定半径の具体値は未確定のためテスト設定値rを使用し、境界の内外を確認する。実際の初期値・視認性は描画評価で調整する。
