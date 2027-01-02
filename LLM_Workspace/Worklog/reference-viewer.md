@@ -1,6 +1,6 @@
 # SansaCloth Worklog
 
-現在工程: RV-04-02-E1（共通ケース実行IT-001～008先行作成済み、異常停止ITへ）
+現在工程: RV-04-02先行テスト作成完了（31/31件、未実行、RV-04-03へ）
 基準コミット: 8cba4a33f9cb632528bfb5fe075fc5b73f77e782 (develop)
 本記録は作業状態の正本であり、正式な要件仕様書ではない。
 
@@ -388,3 +388,9 @@ mayusaki3/HLDocS main 9a2d40c9e000ad3551da2800324bcd571216ddee、VERSION 0.6.1-p
 - 利用者OKと計算系承認済み方針によりIT-001～008を `reference/crates/sansacloth-reference/src/validation/execution_tests.rs` に登録（コミット a8ed371630e7e58a1a2ac48e49906154b0211479、blob 899b68578e1f44ff396719b4e16d93298bc44789）。暫定テスト仕様（blob dc20daeee39cef5d3f9beed6ca88b66361ce5634）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、Basic exporter（blob 9411ca5df3ba1a4c19b1379650800f0e1efa714e）、先行入力/識別/Query/有限値テストを参照。
 - 独立条件表の66ケース・246 Stripについて正常完了・Continue通知・実行操作順・入力Arc/CP対応・直接Solver Debug比較を検査。全Cancel可能通知22変種、完了通知Cancel 2ケース、入力生成/検証エラー16変種、Query準備/Strip実行失敗10変種、異系統を挟む独立再実行を対象とする。実処理開始境界の観測/注入は同一内部実行経路のテスト専用機構。InputGeneratedは検証成功後、InspectStripは返却直後とする暫定境界。API/診断名と配置をテスト仕様第4.2.1節に追記（コミット 1b878f12c452b934a7255a3adda7de1a8f40b151、blob 3bf4b50f696cb7fe8a58f5e2cc4537422d727178）。既存Solver・公開Solver API・snapshot・CIは未変更。
 - RV-04-02先行テストコード27/31（UT-001～019、IT-001～008）、全自動テスト27/117。validation/mod.rs・製品API・観測境界未作成のため未接続・未コンパイル・未実行、合格件数0、カバレッジ未計測。Windows追加ビルドなし。次はRV-04-02-E2（IT-009～012、非有限値検出、診断原本保持、後続停止、panic時の未取得データ扱い）。HLDocS正式文書化保留。
+
+## RV-04-02-E2 異常停止・診断保持テスト先行作成／RV-04-02作成完了（2027-01-02）
+- 利用者OKによりIT-009～012を `reference/crates/sansacloth-reference/src/validation/execution_tests.rs` に追加（最新コミット 2cee7f1a994652d0ae0c0c3e83eac8b14bdefbd7、blob 29491743bfc33937e3270df41c9ecd1c426aca68）。UT-019の全Debugビット照合ヘルパーをテスト限定で共有するため `finite_tests.rs` の可視性のみ変更（コミット 881af147dec66016341a3e350fa30d183a82807b、blob 9f6cdcb0eaba4ceef6279272deb60448b17c85d4）。暫定テスト仕様（blob 3bf4b50f696cb7fe8a58f5e2cc4537422d727178）、暫定設計（blob cde03d2dbcde37e0eebe9b4d7dbd2efcf1a4e6b4）、既存Reference lib（blob 46e20ef7cff5d74e8d94d5524c154b639c265955）、E1実行テスト（blob 899b68578e1f44ff396719b4e16d93298bc44789）を参照。
+- IT-009はBasic 3 Strip位置×3非有限値の9変種、IT-010はGSR 3変種、IT-011は正常3 Strip後の固有NaNペイロード・符号付きゼロの原本保持1変種、IT-012はBasic/GSRの既存Solver配列長assertを局所入力コピーで実際に発生させる4変種。合計17変種。異常Debug返却後の有限値検査で停止し、異常Stripの正常完了通知および後続実行・集約を行わないことを検査する。panic時には当該StripのDebug未返却を後処理/通知の不発生で確認する。
+- テストのみのbefore_solve/after_solveフックおよび所有する異常Stripと診断情報の契約を暫定テスト仕様第4.3.2節に追記（コミット ff64e7619f094156c23a671348284d0629ed2d7b、blob b2e408ea0ead96d4885d06bc0a806f3a3d2689b8）。本番Solver内部・assert・公開Solver API・既存snapshot・CIは未変更。Workerのpanic捕捉・通知・復旧およびGPU転送禁止は後続工程で検証する。
+- RV-04-02先行テストコード31/31（UT19件、IT12件）作成完了、Phase 1自動テスト31/117。validation/mod.rs・製品API・観測境界未作成のため未接続・未コンパイル・未実行、新規合格件数0、カバレッジ未計測。Windows追加ビルドなし。HLDocS正式文書化保留。次はRV-04-03（Worker・要求管理UT/ITの先行作成、暫定テスト仕様第5章）。
