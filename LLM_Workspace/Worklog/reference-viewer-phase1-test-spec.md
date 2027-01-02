@@ -55,6 +55,15 @@
 - 独立の条件表から全30/36ケースの期待識別を組み立て、構造化条件の欠落・重複・ID衝突を検査する。GSRは36件の各条件でFull Stage/Integrated両形式を照合し、合計66ケース。期待条件は既存FixtureExchangeおよび2種類のGSR生成コードに由来する。Solver未起動。
 - 次にUT-004～010（入力生成・検証）、UT-011～019（Query/有限値検査）、IT-001～012（共通実行/診断停止）を作成する。テスト接続に必要な最小宣言は機能実装とは別管理する。
 
+### 3.2 入力生成・検証テスト実装（RV-04-02-B）
+
+- [input_tests.rs](../../reference/crates/sansacloth-reference/src/validation/input_tests.rs) にUT-004～010を先行作成。Basicは既存 `generate_basic_exchange` の全30条件、GSRは既存Full Stage生成コードとAnalyticFixtureSurfaceQueryの全36条件を独立参照とする。入力生成のテストではSolverを起動せず、snapshot生成処理は呼び出さない。
+- 暫定テスト契約: `generate_basic_input(&BasicCaseDescriptor)`、`generate_gsr_007l_input(&Gsr007lCaseDescriptor)`、`generate_input(&CaseDescriptor)` はいずれも `Result<Arc<ValidationCaseInput>, InputError>`。 `validate_input(&ValidationCaseInput) -> Result<(), InputError>`。CaseDescriptorとその離散条件はCopy/Clone/PartialEq/Debug、ValidationCaseInput等はテスト比較・異常注入用にClone/PartialEq/Debugを想定する。入力の通常利用はArc全体の読み取り専用共有。
+- `ValidationCaseInput` はcase、body、strips、settings（既存ReferenceSolverSettings）。Bodyはanalytic_fixture（既存AnalyticFixture）、transform（既存FixtureTransform）、query_kind（BodyQueryKind::Mesh/Analytic）、display_mesh（既存ExchangeBodySurface相当）。Basicのdisplay_meshは既存Exchangeの姿勢適用済み世界座標と照合し、transformは姿勢情報であり描画時に二重適用しない。GSRの表示メッシュ分割数は今回固定せず、Solver Queryには既存解析面を用いる。
+- Stripはstrip_id、solver_input（既存ReferenceSurfaceSolverInput）、points（ControlPointIdentity配列）。CP対応はstable_id/strip_id/strip_order（u64）、input_index（usize）。UT-004/006は全CP対応を照合し、UT-005/007はBodyと既存Solver条件を照合。UT-008は個別/統一APIの全入力同値、UT-009は全66ケースの再生成・異なるケースを挟む生成・Case＋Stable ID識別および原本不変を確認。
+- UT-010: Basic/GSRの正常入力からコピーを作り1変種ずつ入力不正を注入。u/vの範囲外・NaN/+Inf/-Inf、Domain不一致、位置3成分のNaN/+Inf/-Inf、Strip内およびBasicのStrip間Stable ID重複、位置/SurfaceReference/Anchor/Contact/supported_strip/CP対応配列長不整合の55変種。暫定InputErrorはkind、case、strip_id: Option<u64>、stable_id: Option<u64>。InputErrorKindはInvalidSurfaceReference、NonFinitePosition、DuplicateStableId、ArrayLengthMismatch。重複は入力順で後発の対象を識別、配列長不整合はStripを特定しCP IDはNone。対象値のビット表現・配列長・原本を確認し、自動修復をしない。Solver未実行の観測はIT-006へ引継ぐ。
+- 型名・フィールド等はテスト記述に必要な暫定境界。承認済み意味論と既存Fixture/Solverを変更しない。入力テスト7関数は未接続・未コンパイル・未実行でPASSではない。
+
 ## 4. 共通実行API・Query・異常停止テスト（RV-03-03 承認済み）
 
 対象: RV-01-01～04/08～09/12/17～18、暫定設計第3～6章。既存Solverの動作・公開APIを変えず、共通化される入力、Query、逐次実行、結果集約および有限値検査を検証する。実際のWorker通知・GPU転送は後続テストで検証する。
